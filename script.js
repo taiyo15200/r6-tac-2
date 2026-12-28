@@ -1814,9 +1814,9 @@ const maps = {
     'clubhouse': {
         name: 'Clubhouse',
         floors: [
-            { name: '2F', url: './img/map/club_2f.webp' },
-            { name: '1F', url: './img/map/club_1f.webp' },
-            { name: 'B1', url: './img/map/club_b1.webp' },
+            { name: '2F', url: './img/map/clubhouse_2f.png' },
+            { name: '1F', url: './img/map/clubhouse_1f.png' },
+            { name: 'B1', url: './img/map/clubhouse_b1.png' },
         ],
         defaultFloorIndex: 0
     },
