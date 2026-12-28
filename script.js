@@ -81,7 +81,7 @@ let selectedText = null;
 const stickerUndoStack = [];
 const stickerUndoMemoryCosts = [];
 let stickerUndoMemoryBytes = 0;
-let copiedSticker = null;
+let copiedMapItem = null;
 let pasteCount = 0;
 let drawingUndoState = null;
 let didDraw = false;
@@ -185,31 +185,37 @@ function drawArrowhead(context, fromX, fromY, toX, toY, arrowHeadSize) {
     context.stroke();
 }
 
-function addMapText(left, top) {
+function addMapText(left, top, textData = null) {
     const textElement = document.createElement('div');
     textElement.className = 'map-text';
-    textElement.contentEditable = 'true';
+    textElement.contentEditable = textData?.focus === false ? 'false' : 'true';
     textElement.spellcheck = false;
     textElement.setAttribute('role', 'textbox');
     textElement.setAttribute('aria-label', 'Map text');
     textElement.style.left = `${left}px`;
     textElement.style.top = `${top}px`;
-    textElement.style.color = currentPenColor;
-    textElement.dataset.textColor = currentPenColor;
-    textElement.style.fontSize = `${textSizeInput.value}px`;
-    textElement.dataset.borderEnabled = String(isTextBorderActive);
-    textElement.dataset.borderColor = currentTextBorderColor;
-    textElement.dataset.borderWidth = String(currentTextBorderWidth);
+    textElement.textContent = textData?.text || '';
+    textElement.style.color = textData?.color || currentPenColor;
+    textElement.dataset.textColor = textData?.color || currentPenColor;
+    textElement.style.fontSize = `${textData?.fontSize || textSizeInput.value}px`;
+    textElement.dataset.borderEnabled = String(textData?.borderEnabled ?? isTextBorderActive);
+    textElement.dataset.borderColor = textData?.borderColor || currentTextBorderColor;
+    textElement.dataset.borderWidth = String(textData?.borderWidth || currentTextBorderWidth);
     applyTextBorder(textElement);
     canvasContainer.appendChild(textElement);
     droppedStickers.push(textElement);
     selectPlacedText(textElement);
-    textElement.focus();
+    if (textData?.focus !== false) textElement.focus();
+    recordStickerUndo(() => {
+        const index = droppedStickers.indexOf(textElement);
+        if (index !== -1) droppedStickers.splice(index, 1);
+        removePlacedElement(textElement);
+    });
 
     textElement.addEventListener('blur', () => {
         textElement.contentEditable = 'false';
         if (!textElement.textContent.trim()) {
-            deleteSticker(textElement);
+            deleteSticker(textElement, false);
         }
     });
 
@@ -261,6 +267,14 @@ function addMapText(left, top) {
                 x: event.clientX,
                 y: event.clientY
             };
+            const previousLeft = startLeft;
+            const previousTop = startTop;
+            if (previousLeft !== textElement.offsetLeft || previousTop !== textElement.offsetTop) {
+                recordStickerUndo(() => {
+                    textElement.style.left = `${previousLeft}px`;
+                    textElement.style.top = `${previousTop}px`;
+                });
+            }
         }
         activePointerId = null;
         if (isDragging) {
@@ -617,7 +631,7 @@ resetDrawingBtn.addEventListener('click', () => {
 resetIconsBtn.addEventListener('click', () => {
     showConfirmation('Are you sure you want to remove all icons, images, and text?', () => {
         clearStickerUndoHistory();
-        copiedSticker = null;
+        copiedMapItem = null;
         droppedStickers.forEach(sticker => {
             removePlacedElement(sticker);
         });
@@ -629,7 +643,7 @@ resetIconsBtn.addEventListener('click', () => {
 resetAllBtn.addEventListener('click', () => {
     showConfirmation('Are you sure you want to reset everything (drawing, icons, images, and text)?', () => {
         clearStickerUndoHistory();
-        copiedSticker = null;
+        copiedMapItem = null;
         ctx.clearRect(0, 0, drawingCanvas.width, drawingCanvas.height);
         droppedStickers.forEach(sticker => {
             removePlacedElement(sticker);
@@ -686,6 +700,10 @@ function restoreSticker(element, parent, nextSibling, index) {
         parent.appendChild(element);
     }
     droppedStickers.splice(index, 0, element);
+    if (element.classList.contains('map-text')) {
+        element.contentEditable = 'false';
+        selectPlacedText(element);
+    }
 }
 
 function clonePlacedSticker(source, offset) {
@@ -735,6 +753,33 @@ function clonePlacedSticker(source, offset) {
         removePlacedElement(clone);
     });
     return clone;
+}
+
+function copyPlacedText(source) {
+    copiedMapItem = {
+        type: 'text',
+        text: source.innerText,
+        left: Number.parseFloat(source.style.left) || source.offsetLeft,
+        top: Number.parseFloat(source.style.top) || source.offsetTop,
+        color: source.dataset.textColor || source.style.color,
+        fontSize: Number.parseFloat(source.style.fontSize) || 24,
+        borderEnabled: source.dataset.borderEnabled === 'true',
+        borderColor: source.dataset.borderColor || '#000000',
+        borderWidth: Number.parseInt(source.dataset.borderWidth, 10) || 2
+    };
+}
+
+function pasteCopiedMapItem() {
+    if (!copiedMapItem) return;
+    pasteCount += 1;
+    if (copiedMapItem.type === 'text') {
+        addMapText(copiedMapItem.left + 20 * pasteCount, copiedMapItem.top + 20 * pasteCount, {
+            ...copiedMapItem,
+            focus: false
+        });
+    } else {
+        clonePlacedSticker(copiedMapItem.element, 20 * pasteCount);
+    }
 }
 
 function selectPlacedImage(imageElement) {
@@ -1390,11 +1435,14 @@ function makeStickerDraggable(stickerElement) {
  * Deletes a given sticker element.
  * @param {HTMLElement} stickerElement - The sticker element to delete.
  */
-function deleteSticker(stickerElement) {
+function deleteSticker(stickerElement, shouldRecordUndo = true) {
     const index = droppedStickers.indexOf(stickerElement);
     if (index > -1) {
         droppedStickers.splice(index, 1); // Remove from array
-        if (stickerElement.classList.contains('sticker-item') && !stickerElement.classList.contains('placed-image')) {
+        if (shouldRecordUndo && (
+            (stickerElement.classList.contains('sticker-item') && !stickerElement.classList.contains('placed-image')) ||
+            stickerElement.classList.contains('map-text')
+        )) {
             const parent = stickerElement.parentNode;
             const nextSibling = stickerElement.nextSibling;
             recordStickerUndo(() => restoreSticker(stickerElement, parent, nextSibling, index));
@@ -1672,24 +1720,57 @@ canvasContainer.addEventListener('touchmove', (e) => {
 }, { passive: true }); // Passive true because we're just reading position, not preventing default behavior
 
 document.addEventListener('keydown', (event) => {
+    const key = event.key.toLowerCase();
+    const isTextEditor = event.target.isContentEditable && selectedText?.contains(event.target);
+    if (event.ctrlKey && !event.shiftKey && !event.altKey && isTextEditor) {
+        if (key === 'z') return;
+        if (key === 'c') {
+            const selection = window.getSelection();
+            const hasSelectedText = selection && !selection.isCollapsed &&
+                selectedText.contains(selection.anchorNode) &&
+                selectedText.contains(selection.focusNode);
+            if (hasSelectedText) {
+                copiedMapItem = null;
+                pasteCount = 0;
+                return;
+            }
+            event.preventDefault();
+            copyPlacedText(selectedText);
+            pasteCount = 0;
+            return;
+        }
+        if (key === 'v' && copiedMapItem?.type === 'text') {
+            event.preventDefault();
+            selectedText.contentEditable = 'false';
+            selectedText.blur();
+            pasteCopiedMapItem();
+            return;
+        }
+    }
+
     if (event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) {
         return;
     }
 
     if (!event.ctrlKey || event.shiftKey || event.altKey) return;
 
-    const key = event.key.toLowerCase();
     if (key === 'z' && stickerUndoStack.length) {
         event.preventDefault();
         undoStickerAction();
+    } else if (key === 'c' && selectedText?.isConnected) {
+        event.preventDefault();
+        copyPlacedText(selectedText);
+        pasteCount = 0;
     } else if (key === 'c' && selectedSticker?.isConnected) {
         event.preventDefault();
-        copiedSticker = selectedSticker.cloneNode(true);
+        copiedMapItem = {
+            type: 'sticker',
+            element: selectedSticker.cloneNode(true)
+        };
         pasteCount = 0;
-    } else if (key === 'v' && copiedSticker) {
+    } else if (key === 'v' && copiedMapItem) {
         event.preventDefault();
-        pasteCount += 1;
-        clonePlacedSticker(copiedSticker, 20 * pasteCount);
+        pasteCopiedMapItem();
     }
 });
 
