@@ -79,6 +79,7 @@ let currentPenThickness = parseInt(penThicknessInput.value);
 let droppedStickers = []; // Array to store dropped sticker elements for reset
 let selectedImage = null;
 let selectedSticker = null;
+const selectedStickers = new Set();
 let selectedText = null;
 const stickerUndoStack = [];
 const stickerUndoMemoryCosts = [];
@@ -665,9 +666,18 @@ function removePlacedElement(element) {
     if (element === selectedImage) {
         selectedImage = null;
     }
-    if (element === selectedSticker) {
-        selectedSticker = null;
-        gadgetEditor.hidden = true;
+    if (selectedStickers.delete(element)) {
+        element.classList.remove('selected-sticker');
+        if (element === selectedSticker) {
+            selectedSticker = [...selectedStickers].at(-1) || null;
+        }
+        updateGadgetEditor();
+        if (selectedSticker) {
+            stickerBorderColorInput.value = selectedSticker.dataset.borderColor || stickerBorderColorInput.value;
+            const borderWidth = selectedSticker.dataset.borderWidth || '2';
+            stickerBorderWidthInput.value = borderWidth;
+            stickerBorderWidthValue.textContent = `${borderWidth}px`;
+        }
     }
     if (element === selectedText) {
         selectedText = null;
@@ -791,10 +801,7 @@ function pasteCopiedMapItem() {
 
 function selectPlacedImage(imageElement) {
     selectedText = null;
-    if (selectedSticker) {
-        selectedSticker.classList.remove('selected-sticker');
-        selectedSticker = null;
-    }
+    clearSelectedStickers();
     if (selectedImage) {
         selectedImage.classList.remove('selected-image');
     }
@@ -807,17 +814,43 @@ function selectPlacedImage(imageElement) {
     stickerBorderWidthValue.textContent = `${borderWidth}px`;
 }
 
-function selectPlacedSticker(stickerElement) {
+function clearSelectedStickers() {
+    selectedStickers.forEach(sticker => sticker.classList.remove('selected-sticker'));
+    selectedStickers.clear();
+    selectedSticker = null;
+    gadgetEditor.hidden = true;
+}
+
+function selectPlacedSticker(stickerElement, multiSelect = false) {
     selectedText = null;
     if (selectedImage) {
         selectedImage.classList.remove('selected-image');
         selectedImage = null;
     }
-    if (selectedSticker) {
-        selectedSticker.classList.remove('selected-sticker');
+
+    if (!multiSelect) {
+        clearSelectedStickers();
     }
-    selectedSticker = stickerElement;
-    selectedSticker.classList.add('selected-sticker');
+
+    if (selectedStickers.has(stickerElement)) {
+        if (multiSelect) {
+            selectedStickers.delete(stickerElement);
+            stickerElement.classList.remove('selected-sticker');
+            if (selectedSticker === stickerElement) {
+                selectedSticker = [...selectedStickers].at(-1) || null;
+            }
+        }
+    } else {
+        selectedStickers.add(stickerElement);
+        stickerElement.classList.add('selected-sticker');
+        selectedSticker = stickerElement;
+    }
+
+    if (!selectedSticker) {
+        gadgetEditor.hidden = true;
+        return;
+    }
+
     stickerBorderColorInput.value = selectedSticker.dataset.borderColor || stickerBorderColorInput.value;
     const borderWidth = selectedSticker.dataset.borderWidth || '2';
     stickerBorderWidthInput.value = borderWidth;
@@ -826,16 +859,27 @@ function selectPlacedSticker(stickerElement) {
 }
 
 function updateGadgetEditor() {
-    const isColorable = selectedSticker?.dataset.colorable === 'true';
-    gadgetEditor.hidden = !isColorable;
-    if (!isColorable) return;
+    const colorableStickers = [...selectedStickers].filter(sticker => sticker.dataset.colorable === 'true');
+    gadgetEditor.hidden = !selectedSticker;
+    if (!selectedSticker) return;
 
-    gadgetEditorTitle.textContent = selectedSticker.dataset.label || 'Gadget';
-    gadgetColorInput.value = selectedSticker.dataset.fillColor || '#ff0000';
-    gadgetStrokeInput.checked = selectedSticker.dataset.strokeEnabled === 'true';
+    gadgetEditorTitle.textContent = selectedStickers.size > 1
+        ? `${selectedStickers.size} icons selected`
+        : selectedSticker.dataset.label || 'Icon';
+    const colorSource = colorableStickers.includes(selectedSticker) ? selectedSticker : colorableStickers[0];
+    gadgetColorInput.disabled = !colorSource;
+    gadgetStrokeInput.disabled = !colorSource;
+    gadgetStrokeColorInput.disabled = !colorSource;
+    gadgetStrokeWidthInput.disabled = !colorSource;
+    if (colorSource) {
+        gadgetColorInput.value = colorSource.dataset.fillColor || '#ff0000';
+        gadgetStrokeInput.checked = colorSource.dataset.strokeEnabled === 'true';
+        gadgetStrokeColorInput.value = colorSource.dataset.strokeColor || '#ffffff';
+        gadgetStrokeWidthInput.value = colorSource.dataset.strokeWidth || '2';
+    } else {
+        gadgetStrokeInput.checked = false;
+    }
     gadgetStrokeOptions.hidden = !gadgetStrokeInput.checked;
-    gadgetStrokeColorInput.value = selectedSticker.dataset.strokeColor || '#ffffff';
-    gadgetStrokeWidthInput.value = selectedSticker.dataset.strokeWidth || '2';
     gadgetWidthInput.value = String(Math.round(selectedSticker.offsetWidth));
     gadgetHeightInput.value = String(Math.round(selectedSticker.offsetHeight));
     gadgetRotationInput.value = String(Math.round(Number(selectedSticker.dataset.rotation || 0)));
@@ -945,12 +989,8 @@ function selectPlacedText(textElement) {
         selectedImage.classList.remove('selected-image');
         selectedImage = null;
     }
-    if (selectedSticker) {
-        selectedSticker.classList.remove('selected-sticker');
-        selectedSticker = null;
-    }
+    clearSelectedStickers();
     selectedText = textElement;
-    gadgetEditor.hidden = true;
     textSizeInput.value = parseInt(textElement.style.fontSize, 10) || 24;
     textSizeValue.textContent = `${textSizeInput.value}px`;
     currentPenColor = textElement.dataset.textColor || currentPenColor;
@@ -968,9 +1008,11 @@ stickerBorderColorInput.addEventListener('input', () => {
     if (selectedImage) {
         selectedImage.dataset.borderColor = stickerBorderColorInput.value;
         selectedImage.querySelector('img').style.borderColor = stickerBorderColorInput.value;
-    } else if (selectedSticker) {
-        selectedSticker.dataset.borderColor = stickerBorderColorInput.value;
-        selectedSticker.style.borderColor = stickerBorderColorInput.value;
+    } else {
+        selectedStickers.forEach(sticker => {
+            sticker.dataset.borderColor = stickerBorderColorInput.value;
+            sticker.style.borderColor = stickerBorderColorInput.value;
+        });
     }
 });
 
@@ -978,51 +1020,66 @@ gadgetEditor.addEventListener('pointerdown', event => event.stopPropagation());
 gadgetEditor.addEventListener('click', event => event.stopPropagation());
 
 gadgetColorInput.addEventListener('input', () => {
-    if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
-    selectedSticker.dataset.fillColor = gadgetColorInput.value;
-    updateColorableStickerStroke(selectedSticker, selectedSticker.dataset.strokeColor, selectedSticker.dataset.strokeWidth);
+    selectedStickers.forEach(sticker => {
+        if (sticker.dataset.colorable !== 'true') return;
+        sticker.dataset.fillColor = gadgetColorInput.value;
+        updateColorableStickerStroke(sticker, sticker.dataset.strokeColor, sticker.dataset.strokeWidth);
+    });
 });
 
 gadgetStrokeInput.addEventListener('change', () => {
-    if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
     const enabled = gadgetStrokeInput.checked;
-    selectedSticker.dataset.strokeEnabled = String(enabled);
-    updateColorableStickerStroke(
-        selectedSticker,
-        selectedSticker.dataset.strokeColor || '#ffffff',
-        selectedSticker.dataset.strokeWidth || '2'
-    );
+    selectedStickers.forEach(sticker => {
+        if (sticker.dataset.colorable !== 'true') return;
+        sticker.dataset.strokeEnabled = String(enabled);
+        updateColorableStickerStroke(
+            sticker,
+            sticker.dataset.strokeColor || '#ffffff',
+            sticker.dataset.strokeWidth || '2'
+        );
+    });
     gadgetStrokeOptions.hidden = !enabled;
 });
 
 gadgetStrokeColorInput.addEventListener('input', () => {
-    if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
-    selectedSticker.dataset.strokeColor = gadgetStrokeColorInput.value;
-    updateColorableStickerStroke(selectedSticker, gadgetStrokeColorInput.value, selectedSticker.dataset.strokeWidth || '2');
+    selectedStickers.forEach(sticker => {
+        if (sticker.dataset.colorable !== 'true') return;
+        sticker.dataset.strokeColor = gadgetStrokeColorInput.value;
+        updateColorableStickerStroke(sticker, gadgetStrokeColorInput.value, sticker.dataset.strokeWidth || '2');
+    });
 });
 
 gadgetStrokeWidthInput.addEventListener('input', () => {
-    if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
-    selectedSticker.dataset.strokeWidth = gadgetStrokeWidthInput.value;
-    updateColorableStickerStroke(selectedSticker, selectedSticker.dataset.strokeColor || '#ffffff', gadgetStrokeWidthInput.value);
+    selectedStickers.forEach(sticker => {
+        if (sticker.dataset.colorable !== 'true') return;
+        sticker.dataset.strokeWidth = gadgetStrokeWidthInput.value;
+        updateColorableStickerStroke(sticker, sticker.dataset.strokeColor || '#ffffff', gadgetStrokeWidthInput.value);
+    });
 });
 
 gadgetWidthInput.addEventListener('input', () => {
-    if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
-    selectedSticker.style.width = `${gadgetWidthInput.value}px`;
-    updateColorableStickerStroke(selectedSticker, selectedSticker.dataset.strokeColor, selectedSticker.dataset.strokeWidth);
+    selectedStickers.forEach(sticker => {
+        sticker.style.width = `${gadgetWidthInput.value}px`;
+        if (sticker.dataset.colorable === 'true') {
+            updateColorableStickerStroke(sticker, sticker.dataset.strokeColor, sticker.dataset.strokeWidth);
+        }
+    });
 });
 
 gadgetHeightInput.addEventListener('input', () => {
-    if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
-    selectedSticker.style.height = `${gadgetHeightInput.value}px`;
-    updateColorableStickerStroke(selectedSticker, selectedSticker.dataset.strokeColor, selectedSticker.dataset.strokeWidth);
+    selectedStickers.forEach(sticker => {
+        sticker.style.height = `${gadgetHeightInput.value}px`;
+        if (sticker.dataset.colorable === 'true') {
+            updateColorableStickerStroke(sticker, sticker.dataset.strokeColor, sticker.dataset.strokeWidth);
+        }
+    });
 });
 
 gadgetRotationInput.addEventListener('input', () => {
-    if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
-    selectedSticker.dataset.rotation = gadgetRotationInput.value;
-    selectedSticker.style.transform = `rotate(${gadgetRotationInput.value}deg)`;
+    selectedStickers.forEach(sticker => {
+        sticker.dataset.rotation = gadgetRotationInput.value;
+        sticker.style.transform = `rotate(${gadgetRotationInput.value}deg)`;
+    });
 });
 
 stickerBorderWidthInput.addEventListener('input', () => {
@@ -1031,9 +1088,11 @@ stickerBorderWidthInput.addEventListener('input', () => {
     if (selectedImage) {
         selectedImage.dataset.borderWidth = borderWidth;
         selectedImage.querySelector('img').style.borderWidth = `${borderWidth}px`;
-    } else if (selectedSticker) {
-        selectedSticker.dataset.borderWidth = borderWidth;
-        selectedSticker.style.borderWidth = `${borderWidth}px`;
+    } else {
+        selectedStickers.forEach(sticker => {
+            sticker.dataset.borderWidth = borderWidth;
+            sticker.style.borderWidth = `${borderWidth}px`;
+        });
     }
 });
 
@@ -1317,11 +1376,12 @@ function makeStickerDraggable(stickerElement) {
             return;
         }
         if (event.button !== 0) return;
-        selectPlacedSticker(stickerElement);
-        if (stickerElement !== selectedSticker && selectedSticker) {
-            selectedSticker.classList.remove('selected-sticker');
-            selectedSticker = null;
+        if (event.ctrlKey) {
+            event.preventDefault();
+            selectPlacedSticker(stickerElement, true);
+            return;
         }
+        selectPlacedSticker(stickerElement);
         activePointerId = event.pointerId;
         stickerElement.setPointerCapture(activePointerId);
         startX = event.clientX;
@@ -1700,11 +1760,7 @@ canvasContainer.addEventListener('click', (event) => {
             selectedImage.classList.remove('selected-image');
             selectedImage = null;
         }
-        if (selectedSticker) {
-            selectedSticker.classList.remove('selected-sticker');
-            selectedSticker = null;
-            gadgetEditor.hidden = true;
-        }
+        clearSelectedStickers();
         if (!isTextToolActive) {
             selectedText = null;
         }
@@ -2004,11 +2060,9 @@ function saveCurrentMapFloor() {
     });
 
     if (selectedImage) selectedImage.classList.remove('selected-image');
-    if (selectedSticker) selectedSticker.classList.remove('selected-sticker');
+    clearSelectedStickers();
     selectedImage = null;
-    selectedSticker = null;
     selectedText = null;
-    gadgetEditor.hidden = true;
 
     droppedStickers.forEach(sticker => sticker.remove());
     droppedStickers = [];
