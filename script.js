@@ -1809,9 +1809,9 @@ const maps = {
     'bank': {
         name: 'Bank',
         floors: [
-            mapFloor('2F', 'bank_2f.webp'),
-            mapFloor('1F', 'bank_1f.webp'),
-            mapFloor('B1', 'bank_b1.webp'),
+            mapFloor('2F', 'bank_2f.webp', 'bank_2f_blueprint.png'),
+            mapFloor('1F', 'bank_1f.webp', 'bank_1f_blueprint.png'),
+            mapFloor('B1', 'bank_b1.webp', 'bank_b1_blueprint.png'),
         ],
         defaultFloorIndex: 0 // Start at 2F
     },
@@ -1887,11 +1887,11 @@ const maps = {
     },
 };
 
-function mapFloor(name, filename) {
+function mapFloor(name, mapFilename, blueprintFilename = mapFilename) {
     return {
         name,
-        mapUrl: `./img/map/${filename}`,
-        blueprintUrl: `./img/blueprint/${filename}`
+        mapUrl: `./img/map/${mapFilename}`,
+        blueprintUrl: `./img/blueprint/${blueprintFilename}`
     };
 }
 

@@ -20,6 +20,8 @@ This is a personal tactical board application designed to assist Rainbow Six Sie
 * **Reset Options:** Quickly clear all drawings, all placed icons, or reset the entire board.
 * **Responsive Design:** The application provides an optimal viewing and interaction experience across various screen sizes and devices.
 
+To use a different image file for a blueprint floor than for its map, pass the blueprint filename as the third argument to `mapFloor` in `script.js`. For example, `mapFloor('2F', 'bank_2f.webp', 'bank_2f_blueprint.webp')` loads the map from `img/map/bank_2f.webp` and the blueprint from `img/blueprint/bank_2f_blueprint.webp`. If omitted, the blueprint uses the same filename as the map.
+
 ## Technologies Used
 
 * **HTML5:** For the core structure of the web application.
