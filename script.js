@@ -1818,70 +1818,70 @@ const maps = {
     'clubhouse': {
         name: 'Clubhouse',
         floors: [
-            mapFloor('2F', 'clubhouse_2f.png'),
-            mapFloor('1F', 'clubhouse_1f.png'),
-            mapFloor('B1', 'clubhouse_b1.png'),
+            mapFloor('2F', 'clubhouse_2f.png', 'clubhouse_2f_blueprint.png'),
+            mapFloor('1F', 'clubhouse_1f.png', 'clubhouse_1f_blueprint.png'),
+            mapFloor('B1', 'clubhouse_b1.png', 'clubhouse_b1_blueprint.png'),
         ],
         defaultFloorIndex: 0
     },
     'kafe': {
         name: 'Kafe Dostoyevsky',
         floors: [
-            mapFloor('3F', 'kafe_3f.webp'),
-            mapFloor('2F', 'kafe_2f.webp'),
-            mapFloor('1F', 'kafe_1f.webp'),
+            mapFloor('3F', 'kafe_3f.webp', 'Kafe Dostoyevsky_3f_blueprint.png'),
+            mapFloor('2F', 'kafe_2f.webp', 'Kafe Dostoyevsky_2f_blueprint.png'),
+            mapFloor('1F', 'kafe_1f.webp', 'Kafe Dostoyevsky_1f_blueprint.png'),
         ],
         defaultFloorIndex: 0
     },
     'chalet': {
         name: 'Chalet',
         floors: [
-            mapFloor('2F', 'chalet_2f.webp'),
-            mapFloor('1F', 'chalet_1f.webp'),
-            mapFloor('B1', 'chalet_b1.webp'),
+            mapFloor('2F', 'chalet_2f.webp', 'chalet_2f_blueprint.png'),
+            mapFloor('1F', 'chalet_1f.webp', 'chalet_1f_blueprint.png'),
+            mapFloor('B1', 'chalet_b1.webp', 'chalet_b1_blueprint.png'),
         ],
         defaultFloorIndex: 0
     },
     'border': {
         name: 'Border',
         floors: [
-            mapFloor('2F', 'border_2f.webp'),
-            mapFloor('1F', 'border_1f.webp'),
+            mapFloor('2F', 'border_2f.webp', 'border_2f_blueprint.png'),
+            mapFloor('1F', 'border_1f.webp', 'border_1f_blueprint.png'),
         ],
         defaultFloorIndex: 0
     },
     'nighthavenlabs': {
         name: 'Nighthaven Labs',
         floors: [
-            mapFloor('2F', 'labs_2f.webp'),
-            mapFloor('1F', 'labs_1f.webp'),
-            mapFloor('B1', 'labs_b1.webp'),
+            mapFloor('2F', 'labs_2f.webp', 'Nighthaven Labs_2f_blueprint.png'),
+            mapFloor('1F', 'labs_1f.webp', 'Nighthaven Labs_1f_blueprint.png'),
+            mapFloor('B1', 'labs_b1.webp', 'Nighthaven Labs_b1_blueprint.png'),
         ],
         defaultFloorIndex: 0
     },
     'Villa': {
         name: 'Villa',
         floors: [
-            mapFloor('2F', 'villa_2f.webp'),
-            mapFloor('1F', 'villa_1f.webp'),
-            mapFloor('B1', 'villa_basement.webp'),
+            mapFloor('2F', 'villa_2f.webp', 'villa_2f_blueprint.png'),
+            mapFloor('1F', 'villa_1f.webp', 'villa_1f_blueprint.png'),
+            mapFloor('B1', 'villa_basement.webp', 'villa_b1_blueprint.png'),
         ],
         defaultFloorIndex: 0
     },
     'lair': {
         name: 'Lair',
         floors: [
-            mapFloor('2F', 'lair_2f.webp'),
-            mapFloor('1F', 'lair_1f.webp'),
-            mapFloor('B1', 'lair_b1.webp'),
+            mapFloor('2F', 'lair_2f.webp', 'lair_2f_blueprint.png'),
+            mapFloor('1F', 'lair_1f.webp', 'lair_1f_blueprint.png'),
+            mapFloor('B1', 'lair_b1.webp', 'lair_b1_blueprint.png'),
         ],
         defaultFloorIndex: 0
     },
     'fortress': {
         name: 'Fortress',
         floors: [
-            mapFloor('2F', 'fortress_2f.webp'),
-            mapFloor('1F', 'fortress_1f.webp'),
+            mapFloor('2F', 'fortress_2f.webp', 'Fortress_2f_blueprint.png'),
+            mapFloor('1F', 'fortress_1f.webp', 'Fortress_1f_blueprint.png'),
         ],
         defaultFloorIndex: 0
     },
