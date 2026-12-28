@@ -47,7 +47,7 @@
             <!-- Drawing Tools -->
             <div class="drawing-tools p-4 bg-gray-800 rounded-lg shadow-sm">
                 <h3 class="text-lg font-semibold mb-3 text-gray-200">Drawing Tools</h3>
-                <p class="text-xs text-gray-400 mb-3">Click the text tool to create a text box at the last cursor position (or map center), then type. Click the map to add more. Use Text border to enable an outline and adjust its thickness and color. Drag text to move it; double-click to delete. Press Enter to finish or Shift+Enter for a new line.</p>
+                <p class="text-xs text-gray-400 mb-3">Click the text tool to create a text box at the last cursor position (or map center), then type. Click the map to add more. Use Text border to enable an outline and adjust its thickness and color. Drag text to move it; double-click to delete.</p>
                 <div class="flex flex-col gap-4">
                     <div>
                         <label for="penColor" class="block text-sm font-medium text-gray-300 mb-1">Color:</label>
@@ -79,16 +79,16 @@
                     </div>
                     <div class="grid grid-cols-4 gap-2 overflow-y-auto">
                         <button id="penToolBtn" class="flex-1 bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-600 transition duration-300 ease-in-out">
-                            <i class="mdi mdi-brush text-lg"></i> <span class="text-xs ml-1">(B)</span>
+                            <i class="mdi mdi-brush text-lg"></i>
                         </button>
                         <button id="arrowToolBtn" class="flex-1 bg-gray-800 text-white py-2 px-4 rounded-md hover:bg-blue-600 transition duration-300 ease-in-out">
-                            <i class="mdi mdi-arrow-top-right text-lg"></i> <span class="text-xs ml-1">(A)</span>
+                            <i class="mdi mdi-arrow-top-right text-lg"></i>
                         </button>
                         <button id="eraserToolBtn" class="flex-1 bg-gray-800 text-white py-2 px-4 rounded-md hover:bg-yellow-600 transition duration-300 ease-in-out">
-                            <i class="mdi mdi-eraser text-lg"></i> <span class="text-xs ml-1">(E)</span>
+                            <i class="mdi mdi-eraser text-lg"></i>
                         </button>
                         <button id="textToolBtn" type="button" class="flex-1 bg-gray-800 text-white py-2 px-4 rounded-md hover:bg-purple-600 transition duration-300 ease-in-out" aria-label="Text tool" title="Add text to map">
-                            <i class="mdi mdi-text-box-outline text-lg"></i> <span class="text-xs ml-1">(T)</span>
+                            <i class="mdi mdi-text-box-outline text-lg"></i>
                         </button>
                     </div>
                 </div>
@@ -116,7 +116,7 @@
             <!-- Stickers -->
             <div class="stickers-panel p-4 bg-gray-800 rounded-lg shadow-sm w-full mb-4">
                 <h3 class="text-lg font-semibold mb-3 text-gray-200">Icons</h3>
-                <p class="text-xs text-gray-400 mb-3">Drag icons onto the map. Select a custom marker to change its color, width, height, or rotation in the map corner controls. Right-click and drag an icon to resize it directly on the map. Left-drag to move; drag the top handle to rotate. Double-click or double-tap to delete.</p>
+                <p class="text-xs text-gray-400 mb-3">Drag icons onto the map. Select an icon to copy it with Ctrl+C and duplicate it with Ctrl+V; undo the last icon change with Ctrl+Z. Select a custom marker to change its color, width, height, or rotation in the map corner controls. Right-click and drag an icon to resize it directly on the map. Left-drag to move; drag the top handle to rotate. Double-click or double-tap to delete.</p>
                 <!-- Sticker Tray: Organized into a 2x2 grid -->
                 <div id="stickerTray" class="grid grid-cols-2 gap-4">
                     <!-- Attacker Column -->

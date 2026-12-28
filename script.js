@@ -78,6 +78,13 @@ let droppedStickers = []; // Array to store dropped sticker elements for reset
 let selectedImage = null;
 let selectedSticker = null;
 let selectedText = null;
+const stickerUndoStack = [];
+const stickerUndoMemoryCosts = [];
+let stickerUndoMemoryBytes = 0;
+let copiedSticker = null;
+let pasteCount = 0;
+let drawingUndoState = null;
+let didDraw = false;
 let isTextBorderActive = false;
 let currentTextBorderColor = textBorderColorInput.value;
 let currentTextBorderWidth = parseInt(textBorderWidthInput.value, 10);
@@ -198,15 +205,6 @@ function addMapText(left, top) {
     droppedStickers.push(textElement);
     selectPlacedText(textElement);
     textElement.focus();
-
-    textElement.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault();
-            textElement.blur();
-        } else if (event.key === 'Escape') {
-            deleteSticker(textElement);
-        }
-    });
 
     textElement.addEventListener('blur', () => {
         textElement.contentEditable = 'false';
@@ -333,6 +331,8 @@ function startDrawing(e) {
     }
 
     isDrawing = true;
+    drawingUndoState = ctx.getImageData(0, 0, drawingCanvas.width, drawingCanvas.height);
+    didDraw = false;
     ctx.lineWidth = currentPenThickness;
     ctx.strokeStyle = currentPenColor; // Set color for all drawing types initially
 
@@ -363,6 +363,7 @@ function startDrawing(e) {
  */
 function draw(e) {
     if (!isDrawing) return;
+    didDraw = true;
 
     const rect = drawingCanvas.getBoundingClientRect();
     const currentCanvasX = (e.clientX || e.touches[0].clientX) - rect.left;
@@ -410,9 +411,19 @@ function stopDrawing(e) {
         drawArrowhead(ctx, arrowStartX, arrowStartY, finalX, finalY, 10);
     }
 
+    if (didDraw && drawingUndoState) {
+        const previousCanvas = drawingUndoState;
+        recordStickerUndo(() => {
+            if (drawingCanvas.width === previousCanvas.width && drawingCanvas.height === previousCanvas.height) {
+                ctx.putImageData(previousCanvas, 0, 0);
+            }
+        }, previousCanvas.data.byteLength);
+    }
     isDrawing = false;
     ctx.globalCompositeOperation = 'source-over'; // Always reset globalCompositeOperation
     canvasState = null; // Clear the saved canvas state
+    drawingUndoState = null;
+    didDraw = false;
     arrowStartX = 0; // Reset arrow start points
     arrowStartY = 0;
     arrowEndX = 0; // Reset arrow end points
@@ -431,6 +442,8 @@ function cancelDrawing() {
         isDrawing = false;
         ctx.globalCompositeOperation = 'source-over'; // Always reset globalCompositeOperation
         canvasState = null; // Clear the saved canvas state
+        drawingUndoState = null;
+        didDraw = false;
         arrowStartX = 0;
         arrowStartY = 0;
         arrowEndX = 0;
@@ -502,7 +515,7 @@ function setActiveTool(toolBtn, isPen, isEraser, isArrow, isText = false) {
     arrowEndX = 0;
     arrowEndY = 0;
 
-    // When tool changes, clear any active sticker for keyboard placement
+    // Clear any active sticker highlight in the tray.
     document.querySelectorAll('.selected-sticker-in-tray').forEach(el => {
         el.classList.remove('selected-sticker-in-tray');
     });
@@ -603,6 +616,8 @@ resetDrawingBtn.addEventListener('click', () => {
 
 resetIconsBtn.addEventListener('click', () => {
     showConfirmation('Are you sure you want to remove all icons, images, and text?', () => {
+        clearStickerUndoHistory();
+        copiedSticker = null;
         droppedStickers.forEach(sticker => {
             removePlacedElement(sticker);
         });
@@ -613,6 +628,8 @@ resetIconsBtn.addEventListener('click', () => {
 
 resetAllBtn.addEventListener('click', () => {
     showConfirmation('Are you sure you want to reset everything (drawing, icons, images, and text)?', () => {
+        clearStickerUndoHistory();
+        copiedSticker = null;
         ctx.clearRect(0, 0, drawingCanvas.width, drawingCanvas.height);
         droppedStickers.forEach(sticker => {
             removePlacedElement(sticker);
@@ -638,6 +655,86 @@ function removePlacedElement(element) {
         URL.revokeObjectURL(element.dataset.objectUrl);
     }
     element.remove();
+}
+
+function clearStickerUndoHistory() {
+    stickerUndoStack.length = 0;
+    stickerUndoMemoryCosts.length = 0;
+    stickerUndoMemoryBytes = 0;
+}
+
+function recordStickerUndo(undoAction, memoryCost = 0) {
+    stickerUndoStack.push(undoAction);
+    stickerUndoMemoryCosts.push(memoryCost);
+    stickerUndoMemoryBytes += memoryCost;
+    while (stickerUndoStack.length > 100 || stickerUndoMemoryBytes > 32 * 1024 * 1024) {
+        stickerUndoStack.shift();
+        stickerUndoMemoryBytes -= stickerUndoMemoryCosts.shift();
+    }
+}
+
+function undoStickerAction() {
+    const undoAction = stickerUndoStack.pop();
+    stickerUndoMemoryBytes -= stickerUndoMemoryCosts.pop();
+    if (undoAction) undoAction();
+}
+
+function restoreSticker(element, parent, nextSibling, index) {
+    if (nextSibling?.parentNode === parent) {
+        parent.insertBefore(element, nextSibling);
+    } else {
+        parent.appendChild(element);
+    }
+    droppedStickers.splice(index, 0, element);
+}
+
+function clonePlacedSticker(source, offset) {
+    const clone = document.createElement('div');
+    clone.classList.add('sticker-item', 'dropped-sticker');
+    clone.dataset.stickerType = source.dataset.stickerType;
+    clone.dataset.imageUrl = source.dataset.imageUrl;
+    clone.dataset.borderColor = source.dataset.borderColor || stickerBorderColorInput.value;
+    clone.dataset.borderWidth = source.dataset.borderWidth || stickerBorderWidthInput.value;
+    clone.style.borderColor = source.style.borderColor;
+    clone.style.borderWidth = source.style.borderWidth;
+    clone.style.width = `${Number.parseFloat(source.style.width) || source.offsetWidth}px`;
+    clone.style.height = `${Number.parseFloat(source.style.height) || source.offsetHeight}px`;
+
+    if (source.dataset.colorable === 'true') {
+        setColorableStickerStyle(
+            clone,
+            source.dataset.imageUrl,
+            source.dataset.fillColor,
+            source.dataset.strokeEnabled === 'true',
+            source.dataset.strokeColor,
+            source.dataset.strokeWidth
+        );
+        clone.dataset.label = source.dataset.label;
+        clone.dataset.initialWidth = source.dataset.initialWidth;
+        clone.dataset.initialHeight = source.dataset.initialHeight;
+    } else {
+        clone.style.backgroundImage = source.style.backgroundImage;
+    }
+
+    const left = Number.parseFloat(source.style.left) || source.offsetLeft;
+    const top = Number.parseFloat(source.style.top) || source.offsetTop;
+    const maxLeft = Math.max(0, canvasContainer.clientWidth - clone.offsetWidth);
+    const maxTop = Math.max(0, canvasContainer.clientHeight - clone.offsetHeight);
+    clone.style.left = `${Math.max(0, Math.min(left + offset, maxLeft))}px`;
+    clone.style.top = `${Math.max(0, Math.min(top + offset, maxTop))}px`;
+    const rotation = Number(source.dataset.rotation || 0);
+    clone.dataset.rotation = String(rotation);
+    clone.style.transform = `rotate(${rotation}deg)`;
+    canvasContainer.appendChild(clone);
+    droppedStickers.push(clone);
+    makeStickerDraggable(clone);
+    selectPlacedSticker(clone);
+    recordStickerUndo(() => {
+        const index = droppedStickers.indexOf(clone);
+        if (index !== -1) droppedStickers.splice(index, 1);
+        removePlacedElement(clone);
+    });
+    return clone;
 }
 
 function selectPlacedImage(imageElement) {
@@ -991,9 +1088,9 @@ const stickerTemplates = [
     { type: 'image', url: 'https://r6operators.marcopixel.eu/icons/png/skopos.png', alt: 'Skopos', category: 'defender' },
     { type: 'image', url: 'https://r6operators.marcopixel.eu/icons/png/denari.png', alt: 'Denari', category: 'defender' },
     // Attacker Gadgets
-    { type: 'image', url: './img/gadget/Drone.webp', alt: 'Drone', category: 'attacker_gadget', shortcutKey: 'D' },
-    { type: 'image', url: './img/gadget/HardBreach.webp', alt: 'Hard Breach', category: 'attacker_gadget', shortcutKey: 'H' },
-    { type: 'image', url: './img/gadget/Rotation.webp', alt: 'Rotation', category: 'attacker_gadget', shortcutKey: 'R' },
+    { type: 'image', url: './img/gadget/Drone.webp', alt: 'Drone', category: 'attacker_gadget' },
+    { type: 'image', url: './img/gadget/HardBreach.webp', alt: 'Hard Breach', category: 'attacker_gadget' },
+    { type: 'image', url: './img/gadget/Rotation.webp', alt: 'Rotation', category: 'attacker_gadget' },
     { type: 'image', url: './img/gadget/Defuser.webp', alt: 'Defuser', category: 'attacker_gadget' },
     { type: 'image', url: './img/gadget/BreachCharge.webp', alt: 'Breach Charge', category: 'attacker_gadget' },
     { type: 'image', url: 'https://staticctf.ubisoft.com/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/4T4H5EJgUxorucGVtU2pkm/74fef324b89c220ce6426e8097f915b9/Claymore.png', alt: 'Claymore', category: 'attacker_gadget' },
@@ -1015,9 +1112,9 @@ const stickerTemplates = [
     { type: 'image', url: 'https://staticctf.ubisoft.com/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/7qkMmMKIA8rGhDceraZSvl/36e0500d846245551923f9cf3ecce5c3/r6s-operator-ability-ram.png', alt: 'Ram', category: 'attacker_gadget' },
     { type: 'image', url: 'https://staticctf.ubisoft.com/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/16gy72yx3AMn6pNE6HJm11/096d33d454536a2da6e5f26bae01d9ff/r6s-operator-ability-rauora.png', alt: 'Rauora', category: 'attacker_gadget' },
     // Defender Gadgets
-    { type: 'image', url: './img/gadget/Rotation.webp', alt: 'Rotation', category: 'defender_gadget', shortcutKey: 'R' },
-    { type: 'image', url: './img/gadget/Reinforcement.webp', alt: 'Reinforcement', category: 'defender_gadget', shortcutKey: 'F' },
-    { type: 'image', url: './img/gadget/Barricade.webp', alt: 'Barricade', category: 'defender_gadget', shortcutKey: 'C' },
+    { type: 'image', url: './img/gadget/Rotation.webp', alt: 'Rotation', category: 'defender_gadget' },
+    { type: 'image', url: './img/gadget/Reinforcement.webp', alt: 'Reinforcement', category: 'defender_gadget' },
+    { type: 'image', url: './img/gadget/Barricade.webp', alt: 'Barricade', category: 'defender_gadget' },
     { type: 'image', url: './img/gadget/Barb.webp', alt: 'Barbed Wire', category: 'defender_gadget' },
     { type: 'image', url: 'https://staticctf.ubisoft.com/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/gZuOXvuTu2i8hQX0B6auy/259f379a6283bae618443d722a896f1a/Bulletproof_camera.png', alt: 'Bulletproof Camera', category: 'defender_gadget' },
     { type: 'image', url: './img/gadget/Shield.webp', alt: 'Shield', category: 'defender_gadget' },
@@ -1061,7 +1158,7 @@ const stickerTemplates = [
     { type: 'image', url: './img/gadget/DangerBurst.svg', alt: 'Danger Burst', category: 'defender_gadget', colorable: true, width: 48, height: 48 },
     { type: 'image', url: './img/gadget/Cross.svg', alt: 'Cross', category: 'defender_gadget', colorable: true, width: 48, height: 48 },
     { type: 'image', url: './img/gadget/HitMarker.svg', alt: 'Hit Marker', category: 'defender_gadget', colorable: true, width: 48, height: 48 },
-    { type: 'image', url: './img/gadget/footprint.svg', alt: 'Footprint', category: 'defender_gadget', colorable: true, width: 48, height: 48 }
+    { type: 'image', url: './img/gadget/Footprint.svg', alt: 'Footprint', category: 'defender_gadget', colorable: true, width: 48, height: 48 }
 ];
 
 function populateStickerTray() {
@@ -1101,14 +1198,6 @@ function populateStickerTray() {
         stickerDiv.dataset.imageUrl = stickerData.url;
         stickerDiv.dataset.stickerSource = 'tray'; // Identify as original from tray
         stickerDiv.title = stickerData.alt;
-
-        // Add title for hover hint, including shortcut key if available
-        if (stickerData.shortcutKey) {
-            const keySpan = document.createElement('span');
-            keySpan.textContent = stickerData.shortcutKey;
-            keySpan.classList.add('absolute', 'bottom-0.5', 'right-0.5', 'text-xs', 'font-bold', 'bg-black', 'bg-opacity-50', 'text-white', 'px-1', 'rounded-sm');
-            stickerDiv.appendChild(keySpan);
-        }
 
         stickerDiv.addEventListener('dragstart', (e) => {
             draggedStickerOriginal = stickerDiv;
@@ -1164,10 +1253,13 @@ function makeStickerDraggable(stickerElement) {
             selectPlacedSticker(stickerElement);
             activePointerId = event.pointerId;
             stickerElement.setPointerCapture(activePointerId);
+            startLeft = stickerElement.offsetLeft;
+            startTop = stickerElement.offsetTop;
             startX = event.clientX;
             startY = event.clientY;
             startWidth = stickerElement.offsetWidth;
             startHeight = stickerElement.offsetHeight;
+            startRotation = Number(stickerElement.dataset.rotation || 0);
             interaction = 'resize';
             return;
         }
@@ -1236,6 +1328,32 @@ function makeStickerDraggable(stickerElement) {
 
     function finishStickerInteraction(event) {
         if (event.pointerId !== activePointerId) return;
+        const changed = startLeft !== stickerElement.offsetLeft ||
+            startTop !== stickerElement.offsetTop ||
+            startWidth !== stickerElement.offsetWidth ||
+            startHeight !== stickerElement.offsetHeight ||
+            startRotation !== Number(stickerElement.dataset.rotation || 0);
+        if (changed) {
+            const previousState = {
+                left: startLeft,
+                top: startTop,
+                width: startWidth,
+                height: startHeight,
+                rotation: startRotation
+            };
+            recordStickerUndo(() => {
+                stickerElement.style.left = `${previousState.left}px`;
+                stickerElement.style.top = `${previousState.top}px`;
+                stickerElement.style.width = `${previousState.width}px`;
+                stickerElement.style.height = `${previousState.height}px`;
+                stickerElement.dataset.rotation = String(previousState.rotation);
+                stickerElement.style.transform = `rotate(${previousState.rotation}deg)`;
+                if (stickerElement.dataset.colorable === 'true') {
+                    updateColorableStickerStroke(stickerElement, stickerElement.dataset.strokeColor, stickerElement.dataset.strokeWidth);
+                    if (stickerElement === selectedSticker) updateGadgetEditor();
+                }
+            });
+        }
         activePointerId = null;
         interaction = null;
     }
@@ -1276,6 +1394,11 @@ function deleteSticker(stickerElement) {
     const index = droppedStickers.indexOf(stickerElement);
     if (index > -1) {
         droppedStickers.splice(index, 1); // Remove from array
+        if (stickerElement.classList.contains('sticker-item') && !stickerElement.classList.contains('placed-image')) {
+            const parent = stickerElement.parentNode;
+            const nextSibling = stickerElement.nextSibling;
+            recordStickerUndo(() => restoreSticker(stickerElement, parent, nextSibling, index));
+        }
     }
     removePlacedElement(stickerElement);
     // showInfoMessage('Icon deleted!');
@@ -1497,6 +1620,11 @@ canvasContainer.addEventListener('drop', (e) => {
         droppedStickers.push(newSticker); // Add to tracking array
         makeStickerDraggable(newSticker); // Make the new sticker draggable and deletable
         if (newSticker.dataset.colorable === 'true') selectPlacedSticker(newSticker);
+        recordStickerUndo(() => {
+            const index = droppedStickers.indexOf(newSticker);
+            if (index !== -1) droppedStickers.splice(index, 1);
+            removePlacedElement(newSticker);
+        });
         // showInfoMessage('Sticker added!');
         draggedStickerOriginal = null; // Reset dragged sticker
     } else {
@@ -1543,79 +1671,25 @@ canvasContainer.addEventListener('touchmove', (e) => {
     }
 }, { passive: true }); // Passive true because we're just reading position, not preventing default behavior
 
-// Centralized keydown listener for sticker placement and tool selection
-document.addEventListener('keydown', (e) => {
-    if (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) {
+document.addEventListener('keydown', (event) => {
+    if (event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) {
         return;
     }
 
-    // Prevent default browser behavior for common shortcuts (e.g., F5 for refresh)
-    if (e.key === 'F' || e.key === 'R' || e.key === 'D' || e.key === 'H' || e.key === 'C' ||
-        e.key === 'B' || e.key === 'A' || e.key === 'E' || e.key === 'T') {
-        e.preventDefault();
-    }
+    if (!event.ctrlKey || event.shiftKey || event.altKey) return;
 
-    let stickerToPlace = null;
-
-    // Sticker placement shortcuts
-    if (e.code === 'KeyF') {
-        stickerToPlace = stickerTemplates.find(sticker => sticker.alt === 'Reinforcement' && sticker.category === 'defender_gadget');
-    } else if (e.code === 'KeyR') {
-        // Check both attacker and defender gadgets for 'Rotation' as it exists in both
-        stickerToPlace = stickerTemplates.find(sticker => sticker.alt === 'Rotation' && (sticker.category === 'attacker_gadget' || sticker.category === 'defender_gadget'));
-    } else if (e.code === 'KeyD' && !e.repeat) { // Add !e.repeat to prevent multiple drones on hold
-        stickerToPlace = stickerTemplates.find(sticker => sticker.alt === 'Drone' && sticker.category === 'attacker_gadget');
-    } else if (e.code === 'KeyH') {
-        stickerToPlace = stickerTemplates.find(sticker => sticker.alt === 'Hard Breach' && sticker.category === 'attacker_gadget');
-    } else if (e.code === 'KeyC') {
-        stickerToPlace = stickerTemplates.find(sticker => sticker.alt === 'Barricade' && sticker.category === 'defender_gadget');
-    }
-
-    if (stickerToPlace) {
-        const newSticker = document.createElement('div');
-        newSticker.classList.add('sticker-item', 'dropped-sticker');
-
-        const droppedSize = parseInt(stickerToPlace.droppedSize || DEFAULT_SIZE); // Use specific or default gadget size
-        newSticker.style.width = `${droppedSize}px`;
-        newSticker.style.height = `${droppedSize}px`;
-        if (stickerToPlace.colorable) {
-            newSticker.style.width = `${stickerToPlace.width}px`;
-            newSticker.style.height = `${stickerToPlace.height}px`;
-            setColorableStickerStyle(newSticker, stickerToPlace.url);
-            newSticker.dataset.label = stickerToPlace.alt;
-        } else {
-            newSticker.style.backgroundImage = `url('${stickerToPlace.url}')`;
-        }
-        newSticker.dataset.stickerType = stickerToPlace.type;
-        newSticker.dataset.imageUrl = stickerToPlace.url;
-        newSticker.dataset.borderColor = stickerBorderColorInput.value;
-        newSticker.dataset.borderWidth = stickerBorderWidthInput.value;
-        newSticker.style.borderColor = stickerBorderColorInput.value;
-        newSticker.style.borderWidth = `${stickerBorderWidthInput.value}px`;
-
-        // Position the sticker at the last known mouse coordinates, centered
-        newSticker.style.left = `${lastKnownMouseX - droppedSize / 2}px`;
-        newSticker.style.top = `${lastKnownMouseY - droppedSize / 2}px`;
-
-        canvasContainer.appendChild(newSticker);
-        droppedStickers.push(newSticker);
-        makeStickerDraggable(newSticker);
-        if (newSticker.dataset.colorable === 'true') selectPlacedSticker(newSticker);
-    }
-
-    // Tool selection shortcuts
-    if (e.code === 'KeyB') {
-        setActiveTool(penToolBtn, true, false, false);
-        showInfoMessage('Pen tool selected.');
-    } else if (e.code === 'KeyA') {
-        setActiveTool(arrowToolBtn, false, false, true);
-        showInfoMessage('Arrow tool selected.');
-    } else if (e.code === 'KeyE') {
-        setActiveTool(eraserToolBtn, false, true, false);
-        showInfoMessage('Eraser tool selected.');
-    } else if (e.code === 'KeyT') {
-        setActiveTool(textToolBtn, false, false, false, true);
-        showInfoMessage('Text tool selected.');
+    const key = event.key.toLowerCase();
+    if (key === 'z' && stickerUndoStack.length) {
+        event.preventDefault();
+        undoStickerAction();
+    } else if (key === 'c' && selectedSticker?.isConnected) {
+        event.preventDefault();
+        copiedSticker = selectedSticker.cloneNode(true);
+        pasteCount = 0;
+    } else if (key === 'v' && copiedSticker) {
+        event.preventDefault();
+        pasteCount += 1;
+        clonePlacedSticker(copiedSticker, 20 * pasteCount);
     }
 });
 
