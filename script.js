@@ -81,6 +81,7 @@ let selectedImage = null;
 let selectedSticker = null;
 const selectedStickers = new Set();
 let selectedText = null;
+const selectedTextElements = new Set();
 const stickerUndoStack = [];
 const stickerUndoMemoryCosts = [];
 let stickerUndoMemoryBytes = 0;
@@ -136,6 +137,50 @@ function showConfirmation(message, onConfirm) {
     confirmationMessage.textContent = message;
     pendingResetAction = onConfirm; // Store the action to be performed
     confirmationModal.style.display = 'flex'; // Show the modal
+}
+
+function getSelectedMapItems() {
+    return [...selectedStickers, ...selectedTextElements];
+}
+
+function getSelectedMapItemPositions() {
+    return getSelectedMapItems().map(element => ({
+        element,
+        left: element.offsetLeft,
+        top: element.offsetTop
+    }));
+}
+
+function moveSelectedMapItems(startPositions, deltaX, deltaY) {
+    if (!startPositions.length) return;
+    const minDeltaX = Math.max(...startPositions.map(({ left }) => -left));
+    const maxDeltaX = Math.min(...startPositions.map(({ element, left }) =>
+        Math.max(0, canvasContainer.clientWidth - element.offsetWidth) - left
+    ));
+    const minDeltaY = Math.max(...startPositions.map(({ top }) => -top));
+    const maxDeltaY = Math.min(...startPositions.map(({ element, top }) =>
+        Math.max(0, canvasContainer.clientHeight - element.offsetHeight) - top
+    ));
+    const boundedDeltaX = Math.max(minDeltaX, Math.min(deltaX, maxDeltaX));
+    const boundedDeltaY = Math.max(minDeltaY, Math.min(deltaY, maxDeltaY));
+
+    startPositions.forEach(({ element, left, top }) => {
+        element.style.left = `${left + boundedDeltaX}px`;
+        element.style.top = `${top + boundedDeltaY}px`;
+    });
+}
+
+function recordSelectedMapItemMoveUndo(startPositions) {
+    const movedItems = startPositions.filter(({ element, left, top }) =>
+        element.offsetLeft !== left || element.offsetTop !== top
+    );
+    if (!movedItems.length) return;
+    recordStickerUndo(() => {
+        movedItems.forEach(({ element, left, top }) => {
+            element.style.left = `${left}px`;
+            element.style.top = `${top}px`;
+        });
+    });
 }
 
 // --- Canvas Sizing and Resizing ---
@@ -232,19 +277,22 @@ function addMapText(left, top, textData = null) {
     let suppressedDragClick = null;
     let startX = 0;
     let startY = 0;
-    let startLeft = 0;
-    let startTop = 0;
+    let startPositions = [];
 
     textElement.addEventListener('pointerdown', (event) => {
         if (event.button !== 0) return;
-        selectPlacedText(textElement);
+        if (event.ctrlKey) {
+            event.preventDefault();
+            selectPlacedText(textElement, true);
+            return;
+        }
+        selectPlacedText(textElement, false, selectedTextElements.has(textElement));
         activePointerId = event.pointerId;
         textElement.setPointerCapture(activePointerId);
         isDragging = false;
         startX = event.clientX;
         startY = event.clientY;
-        startLeft = textElement.offsetLeft;
-        startTop = textElement.offsetTop;
+        startPositions = getSelectedMapItemPositions();
     });
 
     textElement.addEventListener('pointermove', (event) => {
@@ -261,10 +309,7 @@ function addMapText(left, top, textData = null) {
                 textElement.contentEditable = 'false';
             }
         }
-        const maxLeft = canvasContainer.clientWidth - textElement.offsetWidth;
-        const maxTop = canvasContainer.clientHeight - textElement.offsetHeight;
-        textElement.style.left = `${Math.max(0, Math.min(startLeft + deltaX, maxLeft))}px`;
-        textElement.style.top = `${Math.max(0, Math.min(startTop + deltaY, maxTop))}px`;
+        moveSelectedMapItems(startPositions, deltaX, deltaY);
     });
 
     const finishTextDrag = (event) => {
@@ -275,24 +320,19 @@ function addMapText(left, top, textData = null) {
                 x: event.clientX,
                 y: event.clientY
             };
-            const previousLeft = startLeft;
-            const previousTop = startTop;
-            if (previousLeft !== textElement.offsetLeft || previousTop !== textElement.offsetTop) {
-                recordStickerUndo(() => {
-                    textElement.style.left = `${previousLeft}px`;
-                    textElement.style.top = `${previousTop}px`;
-                });
-            }
+            recordSelectedMapItemMoveUndo(startPositions);
         }
         activePointerId = null;
         if (isDragging) {
             textElement.classList.remove('dragging-text');
         }
         isDragging = false;
+        startPositions = [];
     };
     textElement.addEventListener('pointerup', finishTextDrag);
     textElement.addEventListener('pointercancel', finishTextDrag);
     textElement.addEventListener('click', (event) => {
+        if (event.ctrlKey) return;
         if (suppressedDragClick) {
             const isDragClick = performance.now() < suppressedDragClick.expiresAt &&
                 Math.hypot(event.clientX - suppressedDragClick.x, event.clientY - suppressedDragClick.y) < 5;
@@ -679,8 +719,12 @@ function removePlacedElement(element) {
             stickerBorderWidthValue.textContent = `${borderWidth}px`;
         }
     }
-    if (element === selectedText) {
-        selectedText = null;
+    if (selectedTextElements.delete(element)) {
+        element.classList.remove('selected-text');
+        if (element === selectedText) {
+            selectedText = [...selectedTextElements].at(-1) || null;
+            if (selectedText) updateTextSelectionControls();
+        }
     }
     if (element.dataset.objectUrl) {
         URL.revokeObjectURL(element.dataset.objectUrl);
@@ -800,8 +844,7 @@ function pasteCopiedMapItem() {
 }
 
 function selectPlacedImage(imageElement) {
-    selectedText = null;
-    clearSelectedStickers();
+    clearSelectedMapItems();
     if (selectedImage) {
         selectedImage.classList.remove('selected-image');
     }
@@ -821,15 +864,25 @@ function clearSelectedStickers() {
     gadgetEditor.hidden = true;
 }
 
-function selectPlacedSticker(stickerElement, multiSelect = false) {
+function clearSelectedTextElements() {
+    selectedTextElements.forEach(textElement => textElement.classList.remove('selected-text'));
+    selectedTextElements.clear();
     selectedText = null;
+}
+
+function clearSelectedMapItems() {
+    clearSelectedStickers();
+    clearSelectedTextElements();
+}
+
+function selectPlacedSticker(stickerElement, multiSelect = false, preserveGroup = false) {
     if (selectedImage) {
         selectedImage.classList.remove('selected-image');
         selectedImage = null;
     }
 
-    if (!multiSelect) {
-        clearSelectedStickers();
+    if (!multiSelect && !(preserveGroup && selectedStickers.has(stickerElement))) {
+        clearSelectedMapItems();
     }
 
     if (selectedStickers.has(stickerElement)) {
@@ -839,6 +892,8 @@ function selectPlacedSticker(stickerElement, multiSelect = false) {
             if (selectedSticker === stickerElement) {
                 selectedSticker = [...selectedStickers].at(-1) || null;
             }
+        } else {
+            selectedSticker = stickerElement;
         }
     } else {
         selectedStickers.add(stickerElement);
@@ -863,8 +918,9 @@ function updateGadgetEditor() {
     gadgetEditor.hidden = !selectedSticker;
     if (!selectedSticker) return;
 
-    gadgetEditorTitle.textContent = selectedStickers.size > 1
-        ? `${selectedStickers.size} icons selected`
+    const selectedCount = selectedStickers.size + selectedTextElements.size;
+    gadgetEditorTitle.textContent = selectedCount > 1
+        ? `${selectedCount} items selected`
         : selectedSticker.dataset.label || 'Icon';
     const colorSource = colorableStickers.includes(selectedSticker) ? selectedSticker : colorableStickers[0];
     gadgetColorInput.disabled = !colorSource;
@@ -984,13 +1040,37 @@ function updateColorableStickerStroke(element, strokeColor, strokeWidth) {
     filter.querySelector('[data-fill-color]').setAttribute('flood-color', element.dataset.fillColor);
 }
 
-function selectPlacedText(textElement) {
+function selectPlacedText(textElement, multiSelect = false, preserveGroup = false) {
     if (selectedImage) {
         selectedImage.classList.remove('selected-image');
         selectedImage = null;
     }
-    clearSelectedStickers();
-    selectedText = textElement;
+    if (!multiSelect && !(preserveGroup && selectedTextElements.has(textElement))) {
+        clearSelectedMapItems();
+    }
+
+    if (selectedTextElements.has(textElement)) {
+        if (multiSelect) {
+            selectedTextElements.delete(textElement);
+            textElement.classList.remove('selected-text');
+            if (selectedText === textElement) {
+                selectedText = [...selectedTextElements].at(-1) || null;
+            }
+        } else {
+            selectedText = textElement;
+        }
+    } else {
+        selectedTextElements.add(textElement);
+        textElement.classList.add('selected-text');
+        selectedText = textElement;
+    }
+
+    if (selectedSticker) updateGadgetEditor();
+    if (selectedText) updateTextSelectionControls();
+}
+
+function updateTextSelectionControls() {
+    const textElement = selectedText;
     textSizeInput.value = parseInt(textElement.style.fontSize, 10) || 24;
     textSizeValue.textContent = `${textSizeInput.value}px`;
     currentPenColor = textElement.dataset.textColor || currentPenColor;
@@ -1358,6 +1438,7 @@ function makeStickerDraggable(stickerElement) {
     let startHeight = 0;
     let startRotation = 0;
     let pointerStartAngle = 0;
+    let moveStartPositions = [];
 
     stickerElement.addEventListener('pointerdown', (event) => {
         if (event.button === 2) {
@@ -1381,7 +1462,7 @@ function makeStickerDraggable(stickerElement) {
             selectPlacedSticker(stickerElement, true);
             return;
         }
-        selectPlacedSticker(stickerElement);
+        selectPlacedSticker(stickerElement, false, selectedStickers.has(stickerElement));
         activePointerId = event.pointerId;
         stickerElement.setPointerCapture(activePointerId);
         startX = event.clientX;
@@ -1389,6 +1470,7 @@ function makeStickerDraggable(stickerElement) {
         startLeft = stickerElement.offsetLeft;
         startTop = stickerElement.offsetTop;
         startRotation = Number(stickerElement.dataset.rotation || 0);
+        moveStartPositions = getSelectedMapItemPositions();
 
         if (event.target === rotateHandle) {
             interaction = 'rotate';
@@ -1405,12 +1487,8 @@ function makeStickerDraggable(stickerElement) {
     stickerElement.addEventListener('pointermove', (event) => {
         if (event.pointerId !== activePointerId) return;
 
-        const containerRect = canvasContainer.getBoundingClientRect();
         if (interaction === 'move') {
-            const maxX = containerRect.width - stickerElement.offsetWidth;
-            const maxY = containerRect.height - stickerElement.offsetHeight;
-            stickerElement.style.left = `${Math.max(0, Math.min(startLeft + event.clientX - startX, maxX))}px`;
-            stickerElement.style.top = `${Math.max(0, Math.min(startTop + event.clientY - startY, maxY))}px`;
+            moveSelectedMapItems(moveStartPositions, event.clientX - startX, event.clientY - startY);
         } else if (interaction === 'resize') {
             stickerElement.style.width = `${Math.max(20, startWidth + event.clientX - startX)}px`;
             stickerElement.style.height = `${Math.max(20, startHeight + event.clientY - startY)}px`;
@@ -1441,6 +1519,13 @@ function makeStickerDraggable(stickerElement) {
 
     function finishStickerInteraction(event) {
         if (event.pointerId !== activePointerId) return;
+        if (interaction === 'move') {
+            recordSelectedMapItemMoveUndo(moveStartPositions);
+            moveStartPositions = [];
+            activePointerId = null;
+            interaction = null;
+            return;
+        }
         const changed = startLeft !== stickerElement.offsetLeft ||
             startTop !== stickerElement.offsetTop ||
             startWidth !== stickerElement.offsetWidth ||
@@ -1469,6 +1554,7 @@ function makeStickerDraggable(stickerElement) {
         }
         activePointerId = null;
         interaction = null;
+        moveStartPositions = [];
     }
 
     stickerElement.addEventListener('pointerup', finishStickerInteraction);
@@ -1761,9 +1847,7 @@ canvasContainer.addEventListener('click', (event) => {
             selectedImage = null;
         }
         clearSelectedStickers();
-        if (!isTextToolActive) {
-            selectedText = null;
-        }
+        if (!isTextToolActive) clearSelectedTextElements();
     }
 });
 
@@ -2065,9 +2149,8 @@ function saveCurrentMapFloor() {
     });
 
     if (selectedImage) selectedImage.classList.remove('selected-image');
-    clearSelectedStickers();
+    clearSelectedMapItems();
     selectedImage = null;
-    selectedText = null;
 
     droppedStickers.forEach(sticker => sticker.remove());
     droppedStickers = [];
