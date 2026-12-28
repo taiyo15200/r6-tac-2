@@ -116,7 +116,7 @@
             <!-- Stickers -->
             <div class="stickers-panel p-4 bg-gray-800 rounded-lg shadow-sm w-full mb-4">
                 <h3 class="text-lg font-semibold mb-3 text-gray-200">Icons</h3>
-                <p class="text-xs text-gray-400 mb-3">Drag icons onto the map. Right-click and drag an icon to resize it directly on the map. Left-drag to move; drag the top handle to rotate. Double-click or double-tap to delete.</p>
+                <p class="text-xs text-gray-400 mb-3">Drag icons onto the map. Select a custom marker to change its color, width, height, or rotation in the map corner controls. Right-click and drag an icon to resize it directly on the map. Left-drag to move; drag the top handle to rotate. Double-click or double-tap to delete.</p>
                 <!-- Sticker Tray: Organized into a 2x2 grid -->
                 <div id="stickerTray" class="grid grid-cols-2 gap-4">
                     <!-- Attacker Column -->
@@ -166,6 +166,25 @@
                 <img id="templateImage" src="https://placehold.co/900x506/e0e0e0/555555?text=Load+Image+or+Drag+Here" alt="Template Image" class="w-full h-full object-contain rounded-xl">
                 <!-- Drawing Canvas -->
                 <canvas id="drawingCanvas"></canvas>
+                <div id="gadgetEditor" class="gadget-editor" aria-label="Selected gadget controls" hidden>
+                    <strong id="gadgetEditorTitle">Gadget</strong>
+                    <label class="gadget-color-control">
+                        <span>Color</span>
+                        <input id="gadgetColor" type="color" value="#ff0000" aria-label="Gadget color">
+                    </label>
+                    <label>
+                        <span>Width</span>
+                        <input id="gadgetWidth" type="range" min="20" max="240" value="48">
+                    </label>
+                    <label>
+                        <span>Height</span>
+                        <input id="gadgetHeight" type="range" min="20" max="240" value="48">
+                    </label>
+                    <label>
+                        <span>Rotate</span>
+                        <input id="gadgetRotation" type="range" min="-180" max="180" value="0">
+                    </label>
+                </div>
             </div>
         </div>
 

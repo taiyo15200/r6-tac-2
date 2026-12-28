@@ -41,6 +41,12 @@ const confirmNoBtn = document.getElementById('confirmNo');
 const stickerBorderColorInput = document.getElementById('stickerBorderColor');
 const stickerBorderWidthInput = document.getElementById('stickerBorderWidth');
 const stickerBorderWidthValue = document.getElementById('stickerBorderWidthValue');
+const gadgetEditor = document.getElementById('gadgetEditor');
+const gadgetEditorTitle = document.getElementById('gadgetEditorTitle');
+const gadgetColorInput = document.getElementById('gadgetColor');
+const gadgetWidthInput = document.getElementById('gadgetWidth');
+const gadgetHeightInput = document.getElementById('gadgetHeight');
+const gadgetRotationInput = document.getElementById('gadgetRotation');
 
 // floor controls
 const floorControls = document.getElementById('floorControls');
@@ -618,6 +624,7 @@ function removePlacedElement(element) {
     }
     if (element === selectedSticker) {
         selectedSticker = null;
+        gadgetEditor.hidden = true;
     }
     if (element === selectedText) {
         selectedText = null;
@@ -639,6 +646,7 @@ function selectPlacedImage(imageElement) {
     }
     selectedImage = imageElement;
     selectedImage.classList.add('selected-image');
+    gadgetEditor.hidden = true;
     stickerBorderColorInput.value = selectedImage.dataset.borderColor || stickerBorderColorInput.value;
     const borderWidth = selectedImage.dataset.borderWidth || '2';
     stickerBorderWidthInput.value = borderWidth;
@@ -660,6 +668,19 @@ function selectPlacedSticker(stickerElement) {
     const borderWidth = selectedSticker.dataset.borderWidth || '2';
     stickerBorderWidthInput.value = borderWidth;
     stickerBorderWidthValue.textContent = `${borderWidth}px`;
+    updateGadgetEditor();
+}
+
+function updateGadgetEditor() {
+    const isColorable = selectedSticker?.dataset.colorable === 'true';
+    gadgetEditor.hidden = !isColorable;
+    if (!isColorable) return;
+
+    gadgetEditorTitle.textContent = selectedSticker.dataset.label || 'Gadget';
+    gadgetColorInput.value = selectedSticker.dataset.fillColor || '#ff0000';
+    gadgetWidthInput.value = String(Math.round(selectedSticker.offsetWidth));
+    gadgetHeightInput.value = String(Math.round(selectedSticker.offsetHeight));
+    gadgetRotationInput.value = String(Math.round(Number(selectedSticker.dataset.rotation || 0)));
 }
 
 function selectPlacedText(textElement) {
@@ -672,6 +693,7 @@ function selectPlacedText(textElement) {
         selectedSticker = null;
     }
     selectedText = textElement;
+    gadgetEditor.hidden = true;
     textSizeInput.value = parseInt(textElement.style.fontSize, 10) || 24;
     textSizeValue.textContent = `${textSizeInput.value}px`;
     currentPenColor = textElement.dataset.textColor || currentPenColor;
@@ -693,6 +715,31 @@ stickerBorderColorInput.addEventListener('input', () => {
         selectedSticker.dataset.borderColor = stickerBorderColorInput.value;
         selectedSticker.style.borderColor = stickerBorderColorInput.value;
     }
+});
+
+gadgetEditor.addEventListener('pointerdown', event => event.stopPropagation());
+gadgetEditor.addEventListener('click', event => event.stopPropagation());
+
+gadgetColorInput.addEventListener('input', () => {
+    if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
+    selectedSticker.dataset.fillColor = gadgetColorInput.value;
+    selectedSticker.style.backgroundColor = gadgetColorInput.value;
+});
+
+gadgetWidthInput.addEventListener('input', () => {
+    if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
+    selectedSticker.style.width = `${gadgetWidthInput.value}px`;
+});
+
+gadgetHeightInput.addEventListener('input', () => {
+    if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
+    selectedSticker.style.height = `${gadgetHeightInput.value}px`;
+});
+
+gadgetRotationInput.addEventListener('input', () => {
+    if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
+    selectedSticker.dataset.rotation = gadgetRotationInput.value;
+    selectedSticker.style.transform = `rotate(${gadgetRotationInput.value}deg)`;
 });
 
 stickerBorderWidthInput.addEventListener('input', () => {
@@ -871,7 +918,16 @@ const stickerTemplates = [
     { type: 'image', url: './img/gadget/Fenrir.webp', alt: 'Fenrir', category: 'defender_gadget' },
     { type: 'image', url: './img/gadget/Tubarao.webp', alt: 'Tubarao', category: 'defender_gadget' },
     { type: 'image', url: 'https://staticctf.ubisoft.com/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/56v8dxuabTfIHtPSmQX7AJ/9079454089effc91c685d7e759728797/r6s-operator-ability-skopos.png', alt: 'Skopos', category: 'defender_gadget' },
-    { type: 'image', url: 'https://staticctf.ubisoft.com/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/3vsaJrxndhmGGbRTzuEdaE/cbaa155ed784189c81b538bb787fe0f4/r6s-operator-ability-denari.png', alt: 'Denari', category: 'defender_gadget' }
+    { type: 'image', url: 'https://staticctf.ubisoft.com/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/3vsaJrxndhmGGbRTzuEdaE/cbaa155ed784189c81b538bb787fe0f4/r6s-operator-ability-denari.png', alt: 'Denari', category: 'defender_gadget' },
+    { type: 'image', url: './img/gadget/TacticalReinforcement.svg', alt: 'Tactical Reinforcement', category: 'defender_gadget', colorable: true, width: 78, height: 30 },
+    { type: 'image', url: './img/gadget/AngledOpening.svg', alt: 'Angled Opening', category: 'defender_gadget', colorable: true, width: 48, height: 48 },
+    { type: 'image', url: './img/gadget/VerticalArrow.svg', alt: 'Vertical Arrow', category: 'defender_gadget', colorable: true, width: 38, height: 54 },
+    { type: 'image', url: './img/gadget/Scope.svg', alt: 'Scope', category: 'defender_gadget', colorable: true, width: 48, height: 48 },
+    { type: 'image', url: './img/gadget/NoEntry.svg', alt: 'No Entry', category: 'defender_gadget', colorable: true, width: 48, height: 48 },
+    { type: 'image', url: './img/gadget/DangerBurst.svg', alt: 'Danger Burst', category: 'defender_gadget', colorable: true, width: 48, height: 48 },
+    { type: 'image', url: './img/gadget/Cross.svg', alt: 'Cross', category: 'defender_gadget', colorable: true, width: 48, height: 48 },
+    { type: 'image', url: './img/gadget/HitMarker.svg', alt: 'Hit Marker', category: 'defender_gadget', colorable: true, width: 48, height: 48 },
+    { type: 'image', url: './img/gadget/Footprint.svg', alt: 'Footprint', category: 'defender_gadget', colorable: true, width: 48, height: 48 }
 ];
 
 function populateStickerTray() {
@@ -898,9 +954,24 @@ function populateStickerTray() {
         stickerDiv.style.height = `${DEFAULT_SIZE}px`;
         stickerDiv.dataset.droppedSize = currentDroppedSize; // Store dropped size for later use
         stickerDiv.dataset.stickerType = 'image';
-        stickerDiv.style.backgroundImage = `url('${stickerData.url}')`;
+        if (stickerData.colorable) {
+            stickerDiv.classList.add('colorable-sticker');
+            stickerDiv.style.webkitMaskImage = `url('${stickerData.url}')`;
+            stickerDiv.style.maskImage = `url('${stickerData.url}')`;
+            stickerDiv.style.backgroundColor = '#ff0000';
+            stickerDiv.style.width = `${stickerData.width}px`;
+            stickerDiv.style.height = `${stickerData.height}px`;
+            stickerDiv.dataset.colorable = 'true';
+            stickerDiv.dataset.label = stickerData.alt;
+            stickerDiv.dataset.fillColor = '#ff0000';
+            stickerDiv.dataset.initialWidth = stickerData.width;
+            stickerDiv.dataset.initialHeight = stickerData.height;
+        } else {
+            stickerDiv.style.backgroundImage = `url('${stickerData.url}')`;
+        }
         stickerDiv.dataset.imageUrl = stickerData.url;
         stickerDiv.dataset.stickerSource = 'tray'; // Identify as original from tray
+        stickerDiv.title = stickerData.alt;
 
         // Add title for hover hint, including shortcut key if available
         if (stickerData.shortcutKey) {
@@ -972,6 +1043,7 @@ function makeStickerDraggable(stickerElement) {
             return;
         }
         if (event.button !== 0) return;
+        selectPlacedSticker(stickerElement);
         if (stickerElement !== selectedSticker && selectedSticker) {
             selectedSticker.classList.remove('selected-sticker');
             selectedSticker = null;
@@ -1008,6 +1080,10 @@ function makeStickerDraggable(stickerElement) {
         } else if (interaction === 'resize') {
             stickerElement.style.width = `${Math.max(20, startWidth + event.clientX - startX)}px`;
             stickerElement.style.height = `${Math.max(20, startHeight + event.clientY - startY)}px`;
+            if (stickerElement === selectedSticker && stickerElement.dataset.colorable === 'true') {
+                gadgetWidthInput.value = String(Math.round(stickerElement.offsetWidth));
+                gadgetHeightInput.value = String(Math.round(stickerElement.offsetHeight));
+            }
         } else if (interaction === 'rotate') {
             const rect = stickerElement.getBoundingClientRect();
             const pointerAngle = Math.atan2(
@@ -1020,6 +1096,9 @@ function makeStickerDraggable(stickerElement) {
             const rotation = startRotation + angleDelta * 180 / Math.PI;
             stickerElement.dataset.rotation = rotation;
             stickerElement.style.transform = `rotate(${rotation}deg)`;
+            if (stickerElement === selectedSticker && stickerElement.dataset.colorable === 'true') {
+                gadgetRotationInput.value = String(Math.round(rotation));
+            }
         }
     });
 
@@ -1253,7 +1332,19 @@ canvasContainer.addEventListener('drop', (e) => {
         const droppedSize = parseInt(draggedStickerOriginal.dataset.droppedSize);
         newSticker.style.width = `${droppedSize}px`;
         newSticker.style.height = `${droppedSize}px`;
-        newSticker.style.backgroundImage = draggedStickerOriginal.style.backgroundImage;
+        if (draggedStickerOriginal.dataset.colorable === 'true') {
+            newSticker.classList.add('colorable-sticker');
+            newSticker.style.width = `${draggedStickerOriginal.dataset.initialWidth}px`;
+            newSticker.style.height = `${draggedStickerOriginal.dataset.initialHeight}px`;
+            newSticker.style.webkitMaskImage = draggedStickerOriginal.style.webkitMaskImage;
+            newSticker.style.maskImage = draggedStickerOriginal.style.maskImage;
+            newSticker.style.backgroundColor = draggedStickerOriginal.dataset.fillColor;
+            newSticker.dataset.colorable = 'true';
+            newSticker.dataset.fillColor = draggedStickerOriginal.dataset.fillColor;
+            newSticker.dataset.label = draggedStickerOriginal.dataset.label;
+        } else {
+            newSticker.style.backgroundImage = draggedStickerOriginal.style.backgroundImage;
+        }
         newSticker.dataset.stickerType = 'image';
         newSticker.dataset.imageUrl = draggedStickerOriginal.dataset.imageUrl;
         newSticker.dataset.borderColor = stickerBorderColorInput.value;
@@ -1271,6 +1362,7 @@ canvasContainer.addEventListener('drop', (e) => {
         canvasContainer.appendChild(newSticker);
         droppedStickers.push(newSticker); // Add to tracking array
         makeStickerDraggable(newSticker); // Make the new sticker draggable and deletable
+        if (newSticker.dataset.colorable === 'true') selectPlacedSticker(newSticker);
         // showInfoMessage('Sticker added!');
         draggedStickerOriginal = null; // Reset dragged sticker
     } else {
@@ -1293,6 +1385,7 @@ canvasContainer.addEventListener('click', (event) => {
         if (selectedSticker) {
             selectedSticker.classList.remove('selected-sticker');
             selectedSticker = null;
+            gadgetEditor.hidden = true;
         }
         if (!isTextToolActive) {
             selectedText = null;
@@ -1351,7 +1444,19 @@ document.addEventListener('keydown', (e) => {
         const droppedSize = parseInt(stickerToPlace.droppedSize || DEFAULT_SIZE); // Use specific or default gadget size
         newSticker.style.width = `${droppedSize}px`;
         newSticker.style.height = `${droppedSize}px`;
-        newSticker.style.backgroundImage = `url('${stickerToPlace.url}')`;
+        if (stickerToPlace.colorable) {
+            newSticker.classList.add('colorable-sticker');
+            newSticker.style.width = `${stickerToPlace.width}px`;
+            newSticker.style.height = `${stickerToPlace.height}px`;
+            newSticker.style.webkitMaskImage = `url('${stickerToPlace.url}')`;
+            newSticker.style.maskImage = `url('${stickerToPlace.url}')`;
+            newSticker.style.backgroundColor = '#ff0000';
+            newSticker.dataset.colorable = 'true';
+            newSticker.dataset.fillColor = '#ff0000';
+            newSticker.dataset.label = stickerToPlace.alt;
+        } else {
+            newSticker.style.backgroundImage = `url('${stickerToPlace.url}')`;
+        }
         newSticker.dataset.stickerType = stickerToPlace.type;
         newSticker.dataset.imageUrl = stickerToPlace.url;
         newSticker.dataset.borderColor = stickerBorderColorInput.value;
@@ -1366,6 +1471,7 @@ document.addEventListener('keydown', (e) => {
         canvasContainer.appendChild(newSticker);
         droppedStickers.push(newSticker);
         makeStickerDraggable(newSticker);
+        if (newSticker.dataset.colorable === 'true') selectPlacedSticker(newSticker);
     }
 
     // Tool selection shortcuts

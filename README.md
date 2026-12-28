@@ -14,6 +14,7 @@ This is a personal tactical board application designed to assist Rainbow Six Sie
 * **Drawing Tools:** Utilize a pen, eraser, and arrow tool with adjustable color and thickness for precise tactical markings.
 * **Map Text:** Double-click the map to type text directly; press Enter to finish or Shift+Enter to add a new line.
 * **Operator & Gadget Icons:** Drag and drop interactive icons for Attackers, Defenders, and their gadgets onto the map; right-drag a placed icon to resize it, left-drag it to move, and drag its top handle to rotate it.
+    * **Custom Defender Markers:** Add the red tactical symbols from the Defender Gadgets tray, then select one to adjust its color, width, height, and rotation from the editor in the map's bottom-right corner.
     * **Quick Placement:** Place common gadgets instantly using keyboard shortcuts (e.g., 'F' for Reinforcement, 'R' for Rotation, 'D' for Drone, 'H' for Hard Breach, 'C' for Barricade).
     * **Repositioning & Deletion:** Easily move placed icons, or remove them with a double-click/double-tap.
 * **Reset Options:** Quickly clear all drawings, all placed icons, or reset the entire board.
