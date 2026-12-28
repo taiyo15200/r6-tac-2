@@ -105,7 +105,7 @@ const mapFloorStates = new Map();
 const lastFloorIndices = new Map();
 const lastBlueprintFloorIndices = new Map();
 let hasLoadedMapFloor = false;
-let activeMapSelector = 'map';
+let currentMapSelector = 'map';
 
 // Sticker placement variables
 let lastKnownMouseX = 0;
@@ -1799,89 +1799,101 @@ imageUploadInput.addEventListener('change', (e) => {
 const maps = {
     'placeholder': {
         name: '-- Select a Map --',
-        floors: [{ name: 'Placeholder', url: 'https://placehold.co/900x506/e0e0e0/555555?text=Load+Image+or+Drag+Here' }],
+        floors: [{
+            name: 'Placeholder',
+            mapUrl: 'https://placehold.co/900x506/e0e0e0/555555?text=Load+Image+or+Drag+Here',
+            blueprintUrl: 'https://placehold.co/900x506/e0e0e0/555555?text=Load+Image+or+Drag+Here'
+        }],
         defaultFloorIndex: 0
     },
     'bank': {
         name: 'Bank',
         floors: [
-            { name: '2F', url: './img/map/bank_2f.webp' },
-            { name: '1F', url: './img/map/bank_1f.webp' },
-            { name: 'B1', url: './img/map/bank_b1.webp' },
+            mapFloor('2F', 'bank_2f.webp'),
+            mapFloor('1F', 'bank_1f.webp'),
+            mapFloor('B1', 'bank_b1.webp'),
         ],
         defaultFloorIndex: 0 // Start at 2F
     },
     'clubhouse': {
         name: 'Clubhouse',
         floors: [
-            { name: '2F', url: './img/map/clubhouse_2f.png' },
-            { name: '1F', url: './img/map/clubhouse_1f.png' },
-            { name: 'B1', url: './img/map/clubhouse_b1.png' },
+            mapFloor('2F', 'clubhouse_2f.png'),
+            mapFloor('1F', 'clubhouse_1f.png'),
+            mapFloor('B1', 'clubhouse_b1.png'),
         ],
         defaultFloorIndex: 0
     },
     'kafe': {
         name: 'Kafe Dostoyevsky',
         floors: [
-            { name: '3F', url: './img/map/kafe_3f.webp' },
-            { name: '2F', url: './img/map/kafe_2f.webp' },
-            { name: '1F', url: './img/map/kafe_1f.webp' },
+            mapFloor('3F', 'kafe_3f.webp'),
+            mapFloor('2F', 'kafe_2f.webp'),
+            mapFloor('1F', 'kafe_1f.webp'),
         ],
         defaultFloorIndex: 0
     },
     'chalet': {
         name: 'Chalet',
         floors: [
-            { name: '2F', url: './img/map/chalet_2f.webp' },
-            { name: '1F', url: './img/map/chalet_1f.webp' },
-            { name: 'B1', url: './img/map/chalet_b1.webp' },
+            mapFloor('2F', 'chalet_2f.webp'),
+            mapFloor('1F', 'chalet_1f.webp'),
+            mapFloor('B1', 'chalet_b1.webp'),
         ],
         defaultFloorIndex: 0
     },
     'border': {
         name: 'Border',
         floors: [
-            { name: '2F', url: './img/map/border_2f.webp' },
-            { name: '1F', url: './img/map/border_1f.webp' },
+            mapFloor('2F', 'border_2f.webp'),
+            mapFloor('1F', 'border_1f.webp'),
         ],
         defaultFloorIndex: 0
     },
     'nighthavenlabs': {
         name: 'Nighthaven Labs',
         floors: [
-            { name: '2F', url: './img/map/labs_2f.webp' },
-            { name: '1F', url: './img/map/labs_1f.webp' },
-            { name: 'B1', url: './img/map/labs_b1.webp' },
+            mapFloor('2F', 'labs_2f.webp'),
+            mapFloor('1F', 'labs_1f.webp'),
+            mapFloor('B1', 'labs_b1.webp'),
         ],
         defaultFloorIndex: 0
     },
     'Villa': {
         name: 'Villa',
         floors: [
-            { name: '2F', url: './img/map/villa_2f.webp' },
-            { name: '1F', url: './img/map/villa_1f.webp' },
-            { name: 'B1', url: './img/map/villa_basement.webp' },
+            mapFloor('2F', 'villa_2f.webp'),
+            mapFloor('1F', 'villa_1f.webp'),
+            mapFloor('B1', 'villa_basement.webp'),
         ],
         defaultFloorIndex: 0
     },
     'lair': {
         name: 'Lair',
         floors: [
-            { name: '2F', url: './img/map/lair_2f.webp' },
-            { name: '1F', url: './img/map/lair_1f.webp' },
-            { name: 'B1', url: './img/map/lair_b1.webp' },
+            mapFloor('2F', 'lair_2f.webp'),
+            mapFloor('1F', 'lair_1f.webp'),
+            mapFloor('B1', 'lair_b1.webp'),
         ],
         defaultFloorIndex: 0
     },
     'fortress': {
         name: 'Fortress',
         floors: [
-            { name: '2F', url: './img/map/fortress_2f.webp' },
-            { name: '1F', url: './img/map/fortress_1f.webp' },
+            mapFloor('2F', 'fortress_2f.webp'),
+            mapFloor('1F', 'fortress_1f.webp'),
         ],
         defaultFloorIndex: 0
     },
 };
+
+function mapFloor(name, filename) {
+    return {
+        name,
+        mapUrl: `./img/map/${filename}`,
+        blueprintUrl: `./img/blueprint/${filename}`
+    };
+}
 
 /**
  * Populates a map dropdown with all available map names.
@@ -1907,10 +1919,9 @@ function populateTemplateDropdown() {
     populateMapDropdown(templateSelect);
     populateMapDropdown(blueprintSelect);
 
-    // Keep each selector's selection separate while using the shared canvas.
     templateSelect.value = 'placeholder';
     blueprintSelect.value = 'placeholder';
-    loadMapAndFloor('placeholder', 0);
+    loadMapAndFloor('placeholder', 0, 'map');
 }
 
 /**
@@ -1918,7 +1929,7 @@ function populateTemplateDropdown() {
  * @param {string} mapId - The ID of the map to load.
  * @param {number} floorIndex - The index of the floor to load within that map.
  */
-function loadMapAndFloor(mapId, floorIndex) {
+function loadMapAndFloor(mapId, floorIndex, selector = currentMapSelector) {
     if (!maps[mapId]) {
         console.error(`Map ID "${mapId}" not found.`);
         return;
@@ -1929,18 +1940,20 @@ function loadMapAndFloor(mapId, floorIndex) {
         return;
     }
 
-    const selectedFloorIndices = activeMapSelector === 'blueprint' ? lastBlueprintFloorIndices : lastFloorIndices;
+    const selectedFloorIndices = selector === 'blueprint' ? lastBlueprintFloorIndices : lastFloorIndices;
     selectedFloorIndices.set(mapId, floorIndex);
-    if (hasLoadedMapFloor && currentMapId === mapId && currentFloorIndex === floorIndex) {
+    if (hasLoadedMapFloor && currentMapId === mapId && currentFloorIndex === floorIndex && currentMapSelector === selector) {
         updateCurrentCanvasSelection();
         return;
     }
 
     saveCurrentMapFloor();
+    currentMapSelector = selector;
     currentMapId = mapId;
     currentFloorIndex = floorIndex;
 
-    templateImage.src = map.floors[currentFloorIndex].url;
+    const floor = map.floors[currentFloorIndex];
+    templateImage.src = selector === 'blueprint' ? floor.blueprintUrl : floor.mapUrl;
     restoreCurrentMapFloor();
     hasLoadedMapFloor = true;
     updateFloorDisplay();
@@ -1976,7 +1989,7 @@ function updateFloorButtonsState() {
 }
 
 function updateCurrentCanvasSelection() {
-    const selectorName = activeMapSelector === 'blueprint' ? 'Blueprint' : 'Map';
+    const selectorName = currentMapSelector === 'blueprint' ? 'Blueprint' : 'Map';
     const mapName = maps[currentMapId]?.name ?? '--';
     currentCanvasSelectionSpan.textContent = `${selectorName}: ${mapName}`;
 }
@@ -1984,7 +1997,7 @@ function updateCurrentCanvasSelection() {
 function saveCurrentMapFloor() {
     if (!hasLoadedMapFloor) return;
 
-    mapFloorStates.set(`${currentMapId}:${currentFloorIndex}`, {
+    mapFloorStates.set(`${currentMapSelector}:${currentMapId}:${currentFloorIndex}`, {
         drawing: ctx.getImageData(0, 0, drawingCanvas.width, drawingCanvas.height),
         stickers: droppedStickers.slice()
     });
@@ -2002,7 +2015,7 @@ function saveCurrentMapFloor() {
 }
 
 function restoreCurrentMapFloor() {
-    const state = mapFloorStates.get(`${currentMapId}:${currentFloorIndex}`);
+    const state = mapFloorStates.get(`${currentMapSelector}:${currentMapId}:${currentFloorIndex}`);
     ctx.clearRect(0, 0, drawingCanvas.width, drawingCanvas.height);
     droppedStickers = state ? state.stickers.slice() : [];
     droppedStickers.forEach(sticker => canvasContainer.appendChild(sticker));
@@ -2022,13 +2035,11 @@ function restoreCurrentMapFloor() {
     ctx.drawImage(savedCanvas, 0, 0, drawingCanvas.width, drawingCanvas.height);
 }
 
-// Each selector keeps its own selected map and floor preference while sharing one canvas.
 templateSelect.addEventListener('change', (event) => {
     const selectedMapId = event.target.value;
     const map = maps[selectedMapId];
     if (map) {
-        activeMapSelector = 'map';
-        loadMapAndFloor(selectedMapId, lastFloorIndices.get(selectedMapId) ?? map.defaultFloorIndex);
+        loadMapAndFloor(selectedMapId, lastFloorIndices.get(selectedMapId) ?? map.defaultFloorIndex, 'map');
     }
 });
 
@@ -2036,22 +2047,21 @@ blueprintSelect.addEventListener('change', (event) => {
     const selectedMapId = event.target.value;
     const map = maps[selectedMapId];
     if (map) {
-        activeMapSelector = 'blueprint';
-        loadMapAndFloor(selectedMapId, lastBlueprintFloorIndices.get(selectedMapId) ?? map.defaultFloorIndex);
+        loadMapAndFloor(selectedMapId, lastBlueprintFloorIndices.get(selectedMapId) ?? map.defaultFloorIndex, 'blueprint');
     }
 });
 
 // Event listeners for floor switching buttons
 prevFloorBtn.addEventListener('click', () => {
     if (currentFloorIndex > 0) {
-        loadMapAndFloor(currentMapId, currentFloorIndex - 1);
+        loadMapAndFloor(currentMapId, currentFloorIndex - 1, currentMapSelector);
     }
 });
 
 nextFloorBtn.addEventListener('click', () => {
     const map = maps[currentMapId];
     if (map && currentFloorIndex < map.floors.length - 1) {
-        loadMapAndFloor(currentMapId, currentFloorIndex + 1);
+        loadMapAndFloor(currentMapId, currentFloorIndex + 1, currentMapSelector);
     }
 });
 
