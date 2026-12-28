@@ -927,7 +927,7 @@ const stickerTemplates = [
     { type: 'image', url: './img/gadget/DangerBurst.svg', alt: 'Danger Burst', category: 'defender_gadget', colorable: true, width: 48, height: 48 },
     { type: 'image', url: './img/gadget/Cross.svg', alt: 'Cross', category: 'defender_gadget', colorable: true, width: 48, height: 48 },
     { type: 'image', url: './img/gadget/HitMarker.svg', alt: 'Hit Marker', category: 'defender_gadget', colorable: true, width: 48, height: 48 },
-    { type: 'image', url: './img/gadget/Footprint.svg', alt: 'Footprint', category: 'defender_gadget', colorable: true, width: 48, height: 48 }
+    { type: 'image', url: './img/gadget/footprint.svg', alt: 'Footprint', category: 'defender_gadget', colorable: true, width: 48, height: 48 }
 ];
 
 function populateStickerTray() {
