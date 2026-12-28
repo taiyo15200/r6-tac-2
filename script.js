@@ -1818,9 +1818,9 @@ const maps = {
     'clubhouse': {
         name: 'Clubhouse',
         floors: [
-            mapFloor('2F', 'clubhouse_2f.png', 'clubhouse_2f_blueprint.png'),
-            mapFloor('1F', 'clubhouse_1f.png', 'clubhouse_1f_blueprint.png'),
-            mapFloor('B1', 'clubhouse_b1.png', 'clubhouse_b1_blueprint.png'),
+            mapFloor('2F', 'club_2f.webp', 'clubhouse_2f_blueprint.png'),
+            mapFloor('1F', 'club_1f.webp', 'clubhouse_1f_blueprint.png'),
+            mapFloor('B1', 'club_b1.webp', 'clubhouse_b1_blueprint.png'),
         ],
         defaultFloorIndex: 0
     },
