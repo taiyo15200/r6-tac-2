@@ -1100,6 +1100,7 @@ const stickerTemplates = [
     { type: 'image', url: 'https://r6operators.marcopixel.eu/icons/png/ram.png', alt: 'Ram', category: 'attacker' },
     { type: 'image', url: 'https://r6operators.marcopixel.eu/icons/png/deimos.png', alt: 'Deimos', category: 'attacker' },
     { type: 'image', url: 'https://r6operators.marcopixel.eu/icons/png/rauora.png', alt: 'Rauora', category: 'attacker' },
+    { type: 'image', url: './img/operator/snake.webp', alt: 'Snake', category: 'attacker' },
     // Defender Operators
     { type: 'image', url: 'https://r6operators.marcopixel.eu/icons/png/sentry.png', alt: 'Sentry', category: 'defender' },
     { type: 'image', url: 'https://r6operators.marcopixel.eu/icons/png/smoke.png', alt: 'Smoke', category: 'defender' },
