@@ -31,6 +31,7 @@ const defenderGadgetsContainer = document.getElementById('defenderGadgetsContain
 const imageUploadInput = document.getElementById('imageUpload');
 const uploadImageBtn = document.getElementById('uploadImageBtn');
 const templateSelect = document.getElementById('templateSelect');
+const blueprintSelect = document.getElementById('blueprintSelect');
 const infoMessageBox = document.getElementById('infoMessageBox');
 
 const confirmationModal = document.getElementById('confirmationModal');
@@ -1880,25 +1881,32 @@ const maps = {
 };
 
 /**
- * Populates the template dropdown with map names.
+ * Populates a map dropdown with all available map names.
  */
-function populateTemplateDropdown() {
-    templateSelect.innerHTML = '';
+function populateMapDropdown(select) {
+    select.innerHTML = '';
     // Add a default "Select a map" option
     const defaultOption = document.createElement('option');
     defaultOption.value = 'placeholder';
     defaultOption.textContent = maps['placeholder'].name;
-    templateSelect.appendChild(defaultOption);
+    select.appendChild(defaultOption);
 
     for (const id in maps) {
         if (id === 'placeholder') continue;
         const option = document.createElement('option');
         option.value = id;
         option.textContent = maps[id].name;
-        templateSelect.appendChild(option);
+        select.appendChild(option);
     }
+}
+
+function populateTemplateDropdown() {
+    populateMapDropdown(templateSelect);
+    populateMapDropdown(blueprintSelect);
+
     // Set initial selection and load corresponding image and floor controls
     templateSelect.value = 'placeholder';
+    blueprintSelect.value = 'placeholder';
     loadMapAndFloor('placeholder', 0);
 }
 
@@ -2000,14 +2008,19 @@ function restoreCurrentMapFloor() {
     ctx.drawImage(savedCanvas, 0, 0, drawingCanvas.width, drawingCanvas.height);
 }
 
-// Event listener for map dropdown change
-templateSelect.addEventListener('change', (e) => {
-    const selectedMapId = e.target.value;
+// Keep the map and blueprint selectors in sync.
+function handleMapSelectionChange(event) {
+    const selectedMapId = event.target.value;
     const map = maps[selectedMapId];
     if (map) {
+        templateSelect.value = selectedMapId;
+        blueprintSelect.value = selectedMapId;
         loadMapAndFloor(selectedMapId, lastFloorIndices.get(selectedMapId) ?? map.defaultFloorIndex);
     }
-});
+}
+
+templateSelect.addEventListener('change', handleMapSelectionChange);
+blueprintSelect.addEventListener('change', handleMapSelectionChange);
 
 // Event listeners for floor switching buttons
 prevFloorBtn.addEventListener('click', () => {
