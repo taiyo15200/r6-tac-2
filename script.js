@@ -1812,7 +1812,12 @@ document.addEventListener('keydown', (event) => {
         }
     }
 
-    if (event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) {
+    const isTextInput = event.target instanceof HTMLInputElement &&
+        !['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit'].includes(event.target.type);
+    if (event.target.isContentEditable ||
+        event.target instanceof HTMLTextAreaElement ||
+        event.target instanceof HTMLSelectElement ||
+        isTextInput) {
         return;
     }
 
