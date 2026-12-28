@@ -99,6 +99,9 @@ let canvasState = null;
 // Map and floor tracking variables
 let currentMapId = 'placeholder'; // Stores the ID of the currently selected map group
 let currentFloorIndex = 0; // Stores the index of the current floor for that map
+const mapFloorStates = new Map();
+const lastFloorIndices = new Map();
+let hasLoadedMapFloor = false;
 
 // Sticker placement variables
 let lastKnownMouseX = 0;
@@ -1915,10 +1918,16 @@ function loadMapAndFloor(mapId, floorIndex) {
         return;
     }
 
+    if (hasLoadedMapFloor && currentMapId === mapId && currentFloorIndex === floorIndex) return;
+
+    saveCurrentMapFloor();
     currentMapId = mapId;
     currentFloorIndex = floorIndex;
+    lastFloorIndices.set(mapId, floorIndex);
 
     templateImage.src = map.floors[currentFloorIndex].url;
+    restoreCurrentMapFloor();
+    hasLoadedMapFloor = true;
     updateFloorDisplay();
     updateFloorButtonsState();
 }
@@ -1950,12 +1959,53 @@ function updateFloorButtonsState() {
     }
 }
 
+function saveCurrentMapFloor() {
+    if (!hasLoadedMapFloor) return;
+
+    mapFloorStates.set(`${currentMapId}:${currentFloorIndex}`, {
+        drawing: ctx.getImageData(0, 0, drawingCanvas.width, drawingCanvas.height),
+        stickers: droppedStickers.slice()
+    });
+
+    if (selectedImage) selectedImage.classList.remove('selected-image');
+    if (selectedSticker) selectedSticker.classList.remove('selected-sticker');
+    selectedImage = null;
+    selectedSticker = null;
+    selectedText = null;
+    gadgetEditor.hidden = true;
+
+    droppedStickers.forEach(sticker => sticker.remove());
+    droppedStickers = [];
+    clearStickerUndoHistory();
+}
+
+function restoreCurrentMapFloor() {
+    const state = mapFloorStates.get(`${currentMapId}:${currentFloorIndex}`);
+    ctx.clearRect(0, 0, drawingCanvas.width, drawingCanvas.height);
+    droppedStickers = state ? state.stickers.slice() : [];
+    droppedStickers.forEach(sticker => canvasContainer.appendChild(sticker));
+
+    if (!state) return;
+
+    const { drawing } = state;
+    if (drawing.width === drawingCanvas.width && drawing.height === drawingCanvas.height) {
+        ctx.putImageData(drawing, 0, 0);
+        return;
+    }
+
+    const savedCanvas = document.createElement('canvas');
+    savedCanvas.width = drawing.width;
+    savedCanvas.height = drawing.height;
+    savedCanvas.getContext('2d').putImageData(drawing, 0, 0);
+    ctx.drawImage(savedCanvas, 0, 0, drawingCanvas.width, drawingCanvas.height);
+}
+
 // Event listener for map dropdown change
 templateSelect.addEventListener('change', (e) => {
     const selectedMapId = e.target.value;
     const map = maps[selectedMapId];
     if (map) {
-        loadMapAndFloor(selectedMapId, map.defaultFloorIndex);
+        loadMapAndFloor(selectedMapId, lastFloorIndices.get(selectedMapId) ?? map.defaultFloorIndex);
     }
 });
 
