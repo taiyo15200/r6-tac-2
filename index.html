@@ -157,6 +157,10 @@
                 </div>
             </div>
 
+            <div class="w-full text-right mb-1">
+                <span id="currentCanvasSelection" class="text-sm font-semibold text-gray-300">Map: --</span>
+            </div>
+
             <!-- Floor Controls -->
             <div id="floorControls" class="relative w-full text-right">
                 <div class="absolute top-0 p-2 flex items-center gap-2 rounded-br-lg rounded-tl-lg shadow-md z-10 floor-controls-overlay">
@@ -209,22 +213,6 @@
                     </label>
                 </div>
             </div>
-
-            <h3 class="text-lg font-semibold mb-3 text-gray-200 self-start">Blueprint Preview</h3>
-            <div id="blueprintFloorControls" class="relative w-full text-right">
-                <div class="absolute top-0 p-2 flex items-center gap-2 rounded-br-lg rounded-tl-lg shadow-md z-10 floor-controls-overlay">
-                    <button id="prevBlueprintFloorBtn" type="button" class="bg-gray-700 text-gray-300 p-2 rounded-md hover:bg-gray-600 transition duration-200" aria-label="Previous blueprint floor">
-                        <i class="mdi mdi-arrow-up-drop-circle text-lg"></i>
-                    </button>
-                    <span id="currentBlueprintFloorName" class="text-lg font-semibold text-gray-200 min-w-[40px] text-center">--</span>
-                    <button id="nextBlueprintFloorBtn" type="button" class="bg-gray-700 text-gray-300 p-2 rounded-md hover:bg-gray-600 transition duration-200" aria-label="Next blueprint floor">
-                        <i class="mdi mdi-arrow-down-drop-circle text-lg"></i>
-                    </button>
-                </div>
-            </div>
-            <div class="canvas-container" id="blueprintCanvasContainer">
-                <img id="blueprintImage" src="https://placehold.co/900x506/e0e0e0/555555?text=Select+a+Blueprint+Map" alt="Blueprint map preview" class="w-full h-full object-contain rounded-xl">
-            </div>
         </div>
 
     </div>
@@ -244,6 +232,6 @@
     </div>
 
     <!-- External JavaScript -->
-    <script src="script.js?v=outside-stroke-3"></script>
+    <script src="script.js?v=shared-blueprint-canvas"></script>
 </body>
 </html>
