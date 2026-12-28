@@ -32,6 +32,7 @@ const imageUploadInput = document.getElementById('imageUpload');
 const uploadImageBtn = document.getElementById('uploadImageBtn');
 const templateSelect = document.getElementById('templateSelect');
 const blueprintSelect = document.getElementById('blueprintSelect');
+const blueprintImage = document.getElementById('blueprintImage');
 const infoMessageBox = document.getElementById('infoMessageBox');
 
 const confirmationModal = document.getElementById('confirmationModal');
@@ -58,6 +59,10 @@ const floorControls = document.getElementById('floorControls');
 const prevFloorBtn = document.getElementById('prevFloorBtn');
 const nextFloorBtn = document.getElementById('nextFloorBtn');
 const currentFloorNameSpan = document.getElementById('currentFloorName');
+const blueprintFloorControls = document.getElementById('blueprintFloorControls');
+const prevBlueprintFloorBtn = document.getElementById('prevBlueprintFloorBtn');
+const nextBlueprintFloorBtn = document.getElementById('nextBlueprintFloorBtn');
+const currentBlueprintFloorNameSpan = document.getElementById('currentBlueprintFloorName');
 
 let isDrawing = false;
 let isErasing = false;
@@ -103,6 +108,9 @@ let currentFloorIndex = 0; // Stores the index of the current floor for that map
 const mapFloorStates = new Map();
 const lastFloorIndices = new Map();
 let hasLoadedMapFloor = false;
+let currentBlueprintMapId = 'placeholder';
+let currentBlueprintFloorIndex = 0;
+const lastBlueprintFloorIndices = new Map();
 
 // Sticker placement variables
 let lastKnownMouseX = 0;
@@ -1904,10 +1912,11 @@ function populateTemplateDropdown() {
     populateMapDropdown(templateSelect);
     populateMapDropdown(blueprintSelect);
 
-    // Set initial selection and load corresponding image and floor controls
+    // Initialize the main map and blueprint independently.
     templateSelect.value = 'placeholder';
     blueprintSelect.value = 'placeholder';
     loadMapAndFloor('placeholder', 0);
+    loadBlueprintAndFloor('placeholder', 0);
 }
 
 /**
@@ -1940,6 +1949,25 @@ function loadMapAndFloor(mapId, floorIndex) {
     updateFloorButtonsState();
 }
 
+function loadBlueprintAndFloor(mapId, floorIndex) {
+    if (!maps[mapId]) {
+        console.error(`Blueprint map ID "${mapId}" not found.`);
+        return;
+    }
+    const map = maps[mapId];
+    if (floorIndex < 0 || floorIndex >= map.floors.length) {
+        console.error(`Blueprint floor index ${floorIndex} out of bounds for map "${mapId}".`);
+        return;
+    }
+
+    currentBlueprintMapId = mapId;
+    currentBlueprintFloorIndex = floorIndex;
+    lastBlueprintFloorIndices.set(mapId, floorIndex);
+    blueprintImage.src = map.floors[floorIndex].url;
+    updateBlueprintFloorDisplay();
+    updateBlueprintFloorButtonsState();
+}
+
 /**
  * Updates the text display for the current floor.
  */
@@ -1964,6 +1992,24 @@ function updateFloorButtonsState() {
         floorControls.classList.remove('hidden');
         prevFloorBtn.disabled = (currentFloorIndex === 0);
         nextFloorBtn.disabled = (currentFloorIndex === map.floors.length - 1);
+    }
+}
+
+function updateBlueprintFloorDisplay() {
+    const floor = maps[currentBlueprintMapId]?.floors[currentBlueprintFloorIndex];
+    currentBlueprintFloorNameSpan.textContent = floor ? floor.name : '--';
+}
+
+function updateBlueprintFloorButtonsState() {
+    const map = maps[currentBlueprintMapId];
+    if (!map || map.floors.length <= 1) {
+        prevBlueprintFloorBtn.disabled = true;
+        nextBlueprintFloorBtn.disabled = true;
+        blueprintFloorControls.classList.add('hidden');
+    } else {
+        blueprintFloorControls.classList.remove('hidden');
+        prevBlueprintFloorBtn.disabled = currentBlueprintFloorIndex === 0;
+        nextBlueprintFloorBtn.disabled = currentBlueprintFloorIndex === map.floors.length - 1;
     }
 }
 
@@ -2008,19 +2054,22 @@ function restoreCurrentMapFloor() {
     ctx.drawImage(savedCanvas, 0, 0, drawingCanvas.width, drawingCanvas.height);
 }
 
-// Keep the map and blueprint selectors in sync.
-function handleMapSelectionChange(event) {
+// Main map and blueprint selections are intentionally independent.
+templateSelect.addEventListener('change', (event) => {
     const selectedMapId = event.target.value;
     const map = maps[selectedMapId];
     if (map) {
-        templateSelect.value = selectedMapId;
-        blueprintSelect.value = selectedMapId;
         loadMapAndFloor(selectedMapId, lastFloorIndices.get(selectedMapId) ?? map.defaultFloorIndex);
     }
-}
+});
 
-templateSelect.addEventListener('change', handleMapSelectionChange);
-blueprintSelect.addEventListener('change', handleMapSelectionChange);
+blueprintSelect.addEventListener('change', (event) => {
+    const selectedMapId = event.target.value;
+    const map = maps[selectedMapId];
+    if (map) {
+        loadBlueprintAndFloor(selectedMapId, lastBlueprintFloorIndices.get(selectedMapId) ?? map.defaultFloorIndex);
+    }
+});
 
 // Event listeners for floor switching buttons
 prevFloorBtn.addEventListener('click', () => {
@@ -2033,6 +2082,19 @@ nextFloorBtn.addEventListener('click', () => {
     const map = maps[currentMapId];
     if (map && currentFloorIndex < map.floors.length - 1) {
         loadMapAndFloor(currentMapId, currentFloorIndex + 1);
+    }
+});
+
+prevBlueprintFloorBtn.addEventListener('click', () => {
+    if (currentBlueprintFloorIndex > 0) {
+        loadBlueprintAndFloor(currentBlueprintMapId, currentBlueprintFloorIndex - 1);
+    }
+});
+
+nextBlueprintFloorBtn.addEventListener('click', () => {
+    const map = maps[currentBlueprintMapId];
+    if (map && currentBlueprintFloorIndex < map.floors.length - 1) {
+        loadBlueprintAndFloor(currentBlueprintMapId, currentBlueprintFloorIndex + 1);
     }
 });
 
