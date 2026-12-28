@@ -81,6 +81,7 @@ let selectedText = null;
 let isTextBorderActive = false;
 let currentTextBorderColor = textBorderColorInput.value;
 let currentTextBorderWidth = parseInt(textBorderWidthInput.value, 10);
+let nextStickerStrokeFilterId = 0;
 
 // Variable to store the function to execute after confirmation
 let pendingResetAction = null;
@@ -692,17 +693,102 @@ function updateGadgetEditor() {
 }
 
 function setColorableStickerStyle(element, imageUrl, fillColor = '#ff0000', strokeEnabled = false, strokeColor = '#ffffff', strokeWidth = 2) {
-    const width = Math.max(1, Number(strokeWidth) || 2);
     element.classList.add('colorable-sticker');
     element.dataset.colorable = 'true';
     element.dataset.fillColor = fillColor;
     element.dataset.strokeEnabled = String(strokeEnabled);
     element.dataset.strokeColor = strokeColor;
-    element.dataset.strokeWidth = String(width);
-    element.style.setProperty('--icon-mask', `url("${imageUrl}")`);
-    element.style.setProperty('--icon-fill-color', fillColor);
-    element.style.setProperty('--icon-stroke-color', strokeColor);
-    element.style.setProperty('--icon-stroke-inset', strokeEnabled ? `-${width}px` : '0px');
+    element.dataset.strokeWidth = String(Math.max(1, Number(strokeWidth) || 2));
+
+    const svgNamespace = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNamespace, 'svg');
+    svg.classList.add('colorable-sticker-visual');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+
+    const definitions = document.createElementNS(svgNamespace, 'defs');
+    const filter = document.createElementNS(svgNamespace, 'filter');
+    filter.id = `sticker-stroke-${++nextStickerStrokeFilterId}`;
+    filter.setAttribute('x', '-1');
+    filter.setAttribute('y', '-1');
+    filter.setAttribute('width', '3');
+    filter.setAttribute('height', '3');
+    filter.setAttribute('filterUnits', 'objectBoundingBox');
+    filter.setAttribute('primitiveUnits', 'userSpaceOnUse');
+    filter.setAttribute('color-interpolation-filters', 'sRGB');
+
+    const morphology = document.createElementNS(svgNamespace, 'feMorphology');
+    morphology.setAttribute('in', 'SourceAlpha');
+    morphology.setAttribute('operator', 'dilate');
+    morphology.setAttribute('result', 'expandedAlpha');
+    filter.appendChild(morphology);
+
+    const strokeFlood = document.createElementNS(svgNamespace, 'feFlood');
+    strokeFlood.dataset.strokeColor = 'true';
+    strokeFlood.setAttribute('result', 'strokeColor');
+    filter.appendChild(strokeFlood);
+
+    const expandedStroke = document.createElementNS(svgNamespace, 'feComposite');
+    expandedStroke.setAttribute('in', 'strokeColor');
+    expandedStroke.setAttribute('in2', 'expandedAlpha');
+    expandedStroke.setAttribute('operator', 'in');
+    expandedStroke.setAttribute('result', 'expandedStroke');
+    filter.appendChild(expandedStroke);
+
+    const outsideStroke = document.createElementNS(svgNamespace, 'feComposite');
+    outsideStroke.setAttribute('in', 'expandedStroke');
+    outsideStroke.setAttribute('in2', 'SourceAlpha');
+    outsideStroke.setAttribute('operator', 'out');
+    outsideStroke.setAttribute('result', 'outsideStroke');
+    filter.appendChild(outsideStroke);
+
+    const fillFlood = document.createElementNS(svgNamespace, 'feFlood');
+    fillFlood.dataset.fillColor = 'true';
+    fillFlood.setAttribute('result', 'fillColor');
+    filter.appendChild(fillFlood);
+
+    const iconFill = document.createElementNS(svgNamespace, 'feComposite');
+    iconFill.setAttribute('in', 'fillColor');
+    iconFill.setAttribute('in2', 'SourceAlpha');
+    iconFill.setAttribute('operator', 'in');
+    iconFill.setAttribute('result', 'iconFill');
+    filter.appendChild(iconFill);
+
+    const merge = document.createElementNS(svgNamespace, 'feMerge');
+    const strokeNode = document.createElementNS(svgNamespace, 'feMergeNode');
+    strokeNode.setAttribute('in', 'outsideStroke');
+    const fillNode = document.createElementNS(svgNamespace, 'feMergeNode');
+    fillNode.setAttribute('in', 'iconFill');
+    merge.append(strokeNode, fillNode);
+    filter.appendChild(merge);
+    definitions.appendChild(filter);
+    svg.appendChild(definitions);
+
+    const image = document.createElementNS(svgNamespace, 'image');
+    image.setAttribute('x', '0');
+    image.setAttribute('y', '0');
+    image.setAttribute('width', '100');
+    image.setAttribute('height', '100');
+    image.setAttribute('preserveAspectRatio', 'none');
+    image.setAttribute('href', imageUrl);
+    image.setAttribute('filter', `url(#${filter.id})`);
+    svg.appendChild(image);
+    element.appendChild(svg);
+    element.dataset.strokeFilterId = filter.id;
+    updateColorableStickerStroke(element, strokeColor, element.dataset.strokeWidth);
+}
+
+function updateColorableStickerStroke(element, strokeColor, strokeWidth) {
+    const filter = element.querySelector(`#${element.dataset.strokeFilterId}`);
+    const width = element.offsetWidth || parseFloat(element.style.width) || 100;
+    const height = element.offsetHeight || parseFloat(element.style.height) || 100;
+    const radius = element.dataset.strokeEnabled === 'true' ? Number(strokeWidth) || 2 : 0;
+    const radiusX = radius * 100 / width;
+    const radiusY = radius * 100 / height;
+    filter.querySelector('feMorphology').setAttribute('radius', `${radiusX} ${radiusY}`);
+    filter.querySelector('[data-stroke-color]').setAttribute('flood-color', strokeColor);
+    filter.querySelector('[data-fill-color]').setAttribute('flood-color', element.dataset.fillColor);
 }
 
 function selectPlacedText(textElement) {
@@ -745,39 +831,43 @@ gadgetEditor.addEventListener('click', event => event.stopPropagation());
 gadgetColorInput.addEventListener('input', () => {
     if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
     selectedSticker.dataset.fillColor = gadgetColorInput.value;
-    selectedSticker.style.setProperty('--icon-fill-color', gadgetColorInput.value);
+    updateColorableStickerStroke(selectedSticker, selectedSticker.dataset.strokeColor, selectedSticker.dataset.strokeWidth);
 });
 
 gadgetStrokeInput.addEventListener('change', () => {
     if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
     const enabled = gadgetStrokeInput.checked;
     selectedSticker.dataset.strokeEnabled = String(enabled);
-    selectedSticker.style.setProperty('--icon-stroke-inset', enabled ? `-${selectedSticker.dataset.strokeWidth || '2'}px` : '0px');
+    updateColorableStickerStroke(
+        selectedSticker,
+        selectedSticker.dataset.strokeColor || '#ffffff',
+        selectedSticker.dataset.strokeWidth || '2'
+    );
     gadgetStrokeOptions.hidden = !enabled;
 });
 
 gadgetStrokeColorInput.addEventListener('input', () => {
     if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
     selectedSticker.dataset.strokeColor = gadgetStrokeColorInput.value;
-    selectedSticker.style.setProperty('--icon-stroke-color', gadgetStrokeColorInput.value);
+    updateColorableStickerStroke(selectedSticker, gadgetStrokeColorInput.value, selectedSticker.dataset.strokeWidth || '2');
 });
 
 gadgetStrokeWidthInput.addEventListener('input', () => {
     if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
     selectedSticker.dataset.strokeWidth = gadgetStrokeWidthInput.value;
-    if (selectedSticker.dataset.strokeEnabled === 'true') {
-        selectedSticker.style.setProperty('--icon-stroke-inset', `-${gadgetStrokeWidthInput.value}px`);
-    }
+    updateColorableStickerStroke(selectedSticker, selectedSticker.dataset.strokeColor || '#ffffff', gadgetStrokeWidthInput.value);
 });
 
 gadgetWidthInput.addEventListener('input', () => {
     if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
     selectedSticker.style.width = `${gadgetWidthInput.value}px`;
+    updateColorableStickerStroke(selectedSticker, selectedSticker.dataset.strokeColor, selectedSticker.dataset.strokeWidth);
 });
 
 gadgetHeightInput.addEventListener('input', () => {
     if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
     selectedSticker.style.height = `${gadgetHeightInput.value}px`;
+    updateColorableStickerStroke(selectedSticker, selectedSticker.dataset.strokeColor, selectedSticker.dataset.strokeWidth);
 });
 
 gadgetRotationInput.addEventListener('input', () => {
@@ -1119,6 +1209,9 @@ function makeStickerDraggable(stickerElement) {
         } else if (interaction === 'resize') {
             stickerElement.style.width = `${Math.max(20, startWidth + event.clientX - startX)}px`;
             stickerElement.style.height = `${Math.max(20, startHeight + event.clientY - startY)}px`;
+            if (stickerElement.dataset.colorable === 'true') {
+                updateColorableStickerStroke(stickerElement, stickerElement.dataset.strokeColor, stickerElement.dataset.strokeWidth);
+            }
             if (stickerElement === selectedSticker && stickerElement.dataset.colorable === 'true') {
                 gadgetWidthInput.value = String(Math.round(stickerElement.offsetWidth));
                 gadgetHeightInput.value = String(Math.round(stickerElement.offsetHeight));

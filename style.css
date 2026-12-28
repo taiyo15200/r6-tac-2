@@ -128,37 +128,17 @@ body {
 }
 
 .colorable-sticker {
-    isolation: isolate;
-    overflow: visible;
     background: transparent !important;
-    border-color: transparent !important;
+    border: 0 !important;
 }
 
-.colorable-sticker::before,
-.colorable-sticker::after {
-    content: "";
+.colorable-sticker-visual {
     position: absolute;
-    pointer-events: none;
-    -webkit-mask-image: var(--icon-mask);
-    -webkit-mask-repeat: no-repeat;
-    -webkit-mask-position: center;
-    -webkit-mask-size: 100% 100%;
-    mask-image: var(--icon-mask);
-    mask-repeat: no-repeat;
-    mask-position: center;
-    mask-size: 100% 100%;
-}
-
-.colorable-sticker::before {
-    z-index: 1;
     inset: 0;
-    background-color: var(--icon-fill-color, #ff0000);
-}
-
-.colorable-sticker::after {
-    z-index: 0;
-    inset: var(--icon-stroke-inset, 0px);
-    background-color: var(--icon-stroke-color, #ffffff);
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
 }
 
 .gadget-editor[hidden] {
