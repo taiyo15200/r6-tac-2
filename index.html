@@ -172,6 +172,20 @@
                         <span>Color</span>
                         <input id="gadgetColor" type="color" value="#ff0000" aria-label="Gadget color">
                     </label>
+                    <label class="gadget-stroke-toggle">
+                        <input id="gadgetStroke" type="checkbox">
+                        <span>Stroke</span>
+                    </label>
+                    <div id="gadgetStrokeOptions" class="gadget-stroke-options" hidden>
+                        <label>
+                            <span>Stroke color</span>
+                            <input id="gadgetStrokeColor" type="color" value="#ffffff" aria-label="Gadget stroke color">
+                        </label>
+                        <label>
+                            <span>Stroke width</span>
+                            <input id="gadgetStrokeWidth" type="range" min="1" max="8" value="2" aria-label="Gadget stroke width">
+                        </label>
+                    </div>
                     <label>
                         <span>Width</span>
                         <input id="gadgetWidth" type="range" min="20" max="240" value="48">
@@ -205,6 +219,6 @@
     </div>
 
     <!-- External JavaScript -->
-    <script src="script.js?v=footprint-fix-1"></script>
+    <script src="script.js?v=footprint-stroke-1"></script>
 </body>
 </html>

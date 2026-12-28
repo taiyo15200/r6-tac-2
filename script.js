@@ -44,6 +44,10 @@ const stickerBorderWidthValue = document.getElementById('stickerBorderWidthValue
 const gadgetEditor = document.getElementById('gadgetEditor');
 const gadgetEditorTitle = document.getElementById('gadgetEditorTitle');
 const gadgetColorInput = document.getElementById('gadgetColor');
+const gadgetStrokeInput = document.getElementById('gadgetStroke');
+const gadgetStrokeOptions = document.getElementById('gadgetStrokeOptions');
+const gadgetStrokeColorInput = document.getElementById('gadgetStrokeColor');
+const gadgetStrokeWidthInput = document.getElementById('gadgetStrokeWidth');
 const gadgetWidthInput = document.getElementById('gadgetWidth');
 const gadgetHeightInput = document.getElementById('gadgetHeight');
 const gadgetRotationInput = document.getElementById('gadgetRotation');
@@ -678,9 +682,27 @@ function updateGadgetEditor() {
 
     gadgetEditorTitle.textContent = selectedSticker.dataset.label || 'Gadget';
     gadgetColorInput.value = selectedSticker.dataset.fillColor || '#ff0000';
+    gadgetStrokeInput.checked = selectedSticker.dataset.strokeEnabled === 'true';
+    gadgetStrokeOptions.hidden = !gadgetStrokeInput.checked;
+    gadgetStrokeColorInput.value = selectedSticker.dataset.strokeColor || '#ffffff';
+    gadgetStrokeWidthInput.value = selectedSticker.dataset.strokeWidth || '2';
     gadgetWidthInput.value = String(Math.round(selectedSticker.offsetWidth));
     gadgetHeightInput.value = String(Math.round(selectedSticker.offsetHeight));
     gadgetRotationInput.value = String(Math.round(Number(selectedSticker.dataset.rotation || 0)));
+}
+
+function setColorableStickerStyle(element, imageUrl, fillColor = '#ff0000', strokeEnabled = false, strokeColor = '#ffffff', strokeWidth = 2) {
+    const width = Math.max(1, Number(strokeWidth) || 2);
+    element.classList.add('colorable-sticker');
+    element.dataset.colorable = 'true';
+    element.dataset.fillColor = fillColor;
+    element.dataset.strokeEnabled = String(strokeEnabled);
+    element.dataset.strokeColor = strokeColor;
+    element.dataset.strokeWidth = String(width);
+    element.style.setProperty('--icon-mask', `url("${imageUrl}")`);
+    element.style.setProperty('--icon-fill-color', fillColor);
+    element.style.setProperty('--icon-stroke-color', strokeColor);
+    element.style.setProperty('--icon-stroke-inset', strokeEnabled ? `-${width}px` : '0px');
 }
 
 function selectPlacedText(textElement) {
@@ -723,7 +745,29 @@ gadgetEditor.addEventListener('click', event => event.stopPropagation());
 gadgetColorInput.addEventListener('input', () => {
     if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
     selectedSticker.dataset.fillColor = gadgetColorInput.value;
-    selectedSticker.style.backgroundColor = gadgetColorInput.value;
+    selectedSticker.style.setProperty('--icon-fill-color', gadgetColorInput.value);
+});
+
+gadgetStrokeInput.addEventListener('change', () => {
+    if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
+    const enabled = gadgetStrokeInput.checked;
+    selectedSticker.dataset.strokeEnabled = String(enabled);
+    selectedSticker.style.setProperty('--icon-stroke-inset', enabled ? `-${selectedSticker.dataset.strokeWidth || '2'}px` : '0px');
+    gadgetStrokeOptions.hidden = !enabled;
+});
+
+gadgetStrokeColorInput.addEventListener('input', () => {
+    if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
+    selectedSticker.dataset.strokeColor = gadgetStrokeColorInput.value;
+    selectedSticker.style.setProperty('--icon-stroke-color', gadgetStrokeColorInput.value);
+});
+
+gadgetStrokeWidthInput.addEventListener('input', () => {
+    if (!selectedSticker || selectedSticker.dataset.colorable !== 'true') return;
+    selectedSticker.dataset.strokeWidth = gadgetStrokeWidthInput.value;
+    if (selectedSticker.dataset.strokeEnabled === 'true') {
+        selectedSticker.style.setProperty('--icon-stroke-inset', `-${gadgetStrokeWidthInput.value}px`);
+    }
 });
 
 gadgetWidthInput.addEventListener('input', () => {
@@ -955,15 +999,10 @@ function populateStickerTray() {
         stickerDiv.dataset.droppedSize = currentDroppedSize; // Store dropped size for later use
         stickerDiv.dataset.stickerType = 'image';
         if (stickerData.colorable) {
-            stickerDiv.classList.add('colorable-sticker');
-            stickerDiv.style.webkitMaskImage = `url('${stickerData.url}')`;
-            stickerDiv.style.maskImage = `url('${stickerData.url}')`;
-            stickerDiv.style.backgroundColor = '#ff0000';
+            setColorableStickerStyle(stickerDiv, stickerData.url);
             stickerDiv.style.width = `${stickerData.width}px`;
             stickerDiv.style.height = `${stickerData.height}px`;
-            stickerDiv.dataset.colorable = 'true';
             stickerDiv.dataset.label = stickerData.alt;
-            stickerDiv.dataset.fillColor = '#ff0000';
             stickerDiv.dataset.initialWidth = stickerData.width;
             stickerDiv.dataset.initialHeight = stickerData.height;
         } else {
@@ -1333,14 +1372,16 @@ canvasContainer.addEventListener('drop', (e) => {
         newSticker.style.width = `${droppedSize}px`;
         newSticker.style.height = `${droppedSize}px`;
         if (draggedStickerOriginal.dataset.colorable === 'true') {
-            newSticker.classList.add('colorable-sticker');
             newSticker.style.width = `${draggedStickerOriginal.dataset.initialWidth}px`;
             newSticker.style.height = `${draggedStickerOriginal.dataset.initialHeight}px`;
-            newSticker.style.webkitMaskImage = draggedStickerOriginal.style.webkitMaskImage;
-            newSticker.style.maskImage = draggedStickerOriginal.style.maskImage;
-            newSticker.style.backgroundColor = draggedStickerOriginal.dataset.fillColor;
-            newSticker.dataset.colorable = 'true';
-            newSticker.dataset.fillColor = draggedStickerOriginal.dataset.fillColor;
+            setColorableStickerStyle(
+                newSticker,
+                draggedStickerOriginal.dataset.imageUrl,
+                draggedStickerOriginal.dataset.fillColor,
+                draggedStickerOriginal.dataset.strokeEnabled === 'true',
+                draggedStickerOriginal.dataset.strokeColor,
+                draggedStickerOriginal.dataset.strokeWidth
+            );
             newSticker.dataset.label = draggedStickerOriginal.dataset.label;
         } else {
             newSticker.style.backgroundImage = draggedStickerOriginal.style.backgroundImage;
@@ -1445,14 +1486,9 @@ document.addEventListener('keydown', (e) => {
         newSticker.style.width = `${droppedSize}px`;
         newSticker.style.height = `${droppedSize}px`;
         if (stickerToPlace.colorable) {
-            newSticker.classList.add('colorable-sticker');
             newSticker.style.width = `${stickerToPlace.width}px`;
             newSticker.style.height = `${stickerToPlace.height}px`;
-            newSticker.style.webkitMaskImage = `url('${stickerToPlace.url}')`;
-            newSticker.style.maskImage = `url('${stickerToPlace.url}')`;
-            newSticker.style.backgroundColor = '#ff0000';
-            newSticker.dataset.colorable = 'true';
-            newSticker.dataset.fillColor = '#ff0000';
+            setColorableStickerStyle(newSticker, stickerToPlace.url);
             newSticker.dataset.label = stickerToPlace.alt;
         } else {
             newSticker.style.backgroundImage = `url('${stickerToPlace.url}')`;

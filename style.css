@@ -128,16 +128,37 @@ body {
 }
 
 .colorable-sticker {
-    background-repeat: no-repeat;
-    background-position: center;
-    background-size: 100% 100%;
+    isolation: isolate;
+    overflow: visible;
+    background: transparent !important;
+    border-color: transparent !important;
+}
+
+.colorable-sticker::before,
+.colorable-sticker::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    -webkit-mask-image: var(--icon-mask);
     -webkit-mask-repeat: no-repeat;
     -webkit-mask-position: center;
     -webkit-mask-size: 100% 100%;
+    mask-image: var(--icon-mask);
     mask-repeat: no-repeat;
     mask-position: center;
     mask-size: 100% 100%;
-    border-color: transparent !important;
+}
+
+.colorable-sticker::before {
+    z-index: 1;
+    inset: 0;
+    background-color: var(--icon-fill-color, #ff0000);
+}
+
+.colorable-sticker::after {
+    z-index: 0;
+    inset: var(--icon-stroke-inset, 0px);
+    background-color: var(--icon-stroke-color, #ffffff);
 }
 
 .gadget-editor[hidden] {
@@ -177,6 +198,32 @@ body {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+}
+
+.gadget-editor .gadget-stroke-toggle {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+
+.gadget-stroke-options {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+}
+
+.gadget-stroke-options[hidden] {
+    display: none !important;
+}
+
+.gadget-stroke-options input[type="color"] {
+    width: 42px;
+    height: 28px;
+    padding: 2px;
+    border: 1px solid #64748b;
+    border-radius: 5px;
+    background: #334155;
 }
 
 .gadget-color-control input {
